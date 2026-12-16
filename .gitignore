@@ -1,8 +1,20 @@
-@"
+# Python
 .venv/
+venv/
 __pycache__/
 *.pyc
+*.pyo
 .pytest_cache/
+*.db
+*.sqlite3
+
+# Node / Vite / React
+node_modules/
+dist/
+.vite/
+
+# Environment & OS
 .env
+.env.local
+.DS_Store
 Thumbs.db
-"@ | Out-File -Encoding utf8 .gitignore

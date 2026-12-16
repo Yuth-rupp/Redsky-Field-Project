@@ -1,7 +1,7 @@
 {
   "source_workbook": "QA_QC-Management_DNTY-UKMAC.xlsx",
   "source_sheet": "D1. QAQC Raw Data",
-  "cleaned_at": "2026-12-16T14:38:39",
+  "cleaned_at": "2026-12-16T14:16:16",
   "total_raw_rows_scanned": 129,
   "total_raw_cells_scanned": 40590,
   "valid_farm_blocks": 113,

@@ -1,83 +1,74 @@
 {
   "system_version": "5.0.0-Enterprise-RealTime",
-  "synced_at": "2026-12-16T14:46:38",
+  "synced_at": "2026-12-16T14:16:33",
   "last_event": {
-    "id": 1797407198752,
-    "timestamp": "2026-12-16T14:46:38",
-    "trigger": "ui:cashflow_settings",
+    "id": 1797405393488,
+    "timestamp": "2026-12-16T14:16:33",
+    "trigger": "ui:ledger_delete",
     "mode": "cashflow",
     "stages": [
       "cashflow_engine",
       "excel_exporter"
     ],
-    "duration_ms": 876
+    "duration_ms": 803
   },
   "sync_history": [
     {
-      "id": 1797407198752,
-      "timestamp": "2026-12-16T14:46:38",
+      "id": 1797405393488,
+      "timestamp": "2026-12-16T14:16:33",
+      "trigger": "ui:ledger_delete",
+      "mode": "cashflow",
+      "stages": [
+        "cashflow_engine",
+        "excel_exporter"
+      ],
+      "duration_ms": 803
+    },
+    {
+      "id": 1797405392614,
+      "timestamp": "2026-12-16T14:16:32",
+      "trigger": "ui:ledger_inflow",
+      "mode": "cashflow",
+      "stages": [
+        "cashflow_engine",
+        "excel_exporter"
+      ],
+      "duration_ms": 821
+    },
+    {
+      "id": 1797405391693,
+      "timestamp": "2026-12-16T14:16:31",
       "trigger": "ui:cashflow_settings",
       "mode": "cashflow",
       "stages": [
         "cashflow_engine",
         "excel_exporter"
       ],
-      "duration_ms": 876
+      "duration_ms": 827
     },
     {
-      "id": 1797407189515,
-      "timestamp": "2026-12-16T14:46:29",
+      "id": 1797405390793,
+      "timestamp": "2026-12-16T14:16:30",
       "trigger": "ui:cashflow_settings",
       "mode": "cashflow",
       "stages": [
         "cashflow_engine",
         "excel_exporter"
       ],
-      "duration_ms": 916
+      "duration_ms": 801
     },
     {
-      "id": 1797407188529,
-      "timestamp": "2026-12-16T14:46:28",
-      "trigger": "ui:cashflow_settings",
-      "mode": "cashflow",
+      "id": 1797405389435,
+      "timestamp": "2026-12-16T14:16:29",
+      "trigger": "test_suite",
+      "mode": "full",
       "stages": [
+        "data_cleaner",
+        "yield_model",
         "cashflow_engine",
         "excel_exporter"
       ],
-      "duration_ms": 967
-    },
-    {
-      "id": 1797407187492,
-      "timestamp": "2026-12-16T14:46:27",
-      "trigger": "ui:cashflow_settings",
-      "mode": "cashflow",
-      "stages": [
-        "cashflow_engine",
-        "excel_exporter"
-      ],
-      "duration_ms": 894
-    },
-    {
-      "id": 1797406736622,
-      "timestamp": "2026-12-16T14:38:56",
-      "trigger": "file_watcher:cash_ledger.json",
-      "mode": "cashflow",
-      "stages": [
-        "cashflow_engine",
-        "excel_exporter"
-      ],
-      "duration_ms": 836
-    },
-    {
-      "id": 1797406734919,
-      "timestamp": "2026-12-16T14:38:54",
-      "trigger": "file_watcher:financial_defaults.json",
-      "mode": "cashflow",
-      "stages": [
-        "cashflow_engine",
-        "excel_exporter"
-      ],
-      "duration_ms": 805
+      "duration_ms": 22187
     }
   ],
   "agronomic_standards": {
@@ -428,7 +419,7 @@
   "data_quality": {
     "source_workbook": "QA_QC-Management_DNTY-UKMAC.xlsx",
     "source_sheet": "D1. QAQC Raw Data",
-    "cleaned_at": "2026-12-16T14:38:39",
+    "cleaned_at": "2026-12-16T14:16:16",
     "total_raw_rows_scanned": 129,
     "total_raw_cells_scanned": 40590,
     "valid_farm_blocks": 113,
@@ -2648,7 +2639,7 @@
       "HA_PER_BLOCK": 0.8849557522123894,
       "PLANTED_HA": 86.72566371681417,
       "IDLE_HA": 13.274336283185841,
-      "IDLE_POTENTIAL_TONNES": 230.8736952731593,
+      "IDLE_POTENTIAL_TONNES": 230.87369527315934,
       "TOTAL_BLOCKS_ALL": 113,
       "N_PLANTED": 98,
       "N_UNPLANTED": 15,
@@ -2662,44 +2653,44 @@
       },
       "CATEGORY_FEATURE_MEDIANS": {
         "Category_A": {
-          "planting_doy": 239.0,
-          "flowers_per_plant_mean": 3.05,
-          "young_fruits_mean": 26.6,
-          "vigor_cv": 0.26175271053027716,
+          "height_cm_mean": 28.255000000000003,
+          "s5_shape_ttt_pct": 85.0,
           "canopy_avg_cm_mean": 15.467499999999998,
+          "vigor_cv": 0.26175271053027716,
+          "s1_leaf_good_pct": 60.0,
+          "young_fruits_mean": 26.6,
+          "vigor_score_mean": 3.6,
+          "flowers_per_plant_mean": 3.05,
+          "canopy_cv": 0.2131157715355039,
+          "s1_healthy_pct": 60.0,
+          "branches_mean": 2.9,
           "plants_flowering_pct": 90.0,
           "branches_cv": 0.4258726878887006,
-          "height_cm_mean": 28.255000000000003,
-          "canopy_cv": 0.2131157715355039,
-          "s5_shape_ttt_pct": 85.0,
-          "height_cv": 0.15701197300703293,
-          "branches_mean": 2.9,
           "s5_orient_upright_pct": 85.0,
-          "s1_leaf_good_pct": 60.0,
-          "s1_healthy_pct": 60.0,
-          "vigor_score_mean": 3.6,
+          "height_cv": 0.15701197300703293,
+          "s2_survival_pct": 90.0,
           "s2_upright_pct": 85.0,
-          "s2_survival_pct": 90.0
+          "planting_doy": 239.0
         },
         "Category_B": {
-          "planting_doy": 227.0,
-          "flowers_per_plant_mean": 2.7750000000000004,
-          "young_fruits_mean": 14.45,
-          "vigor_cv": 0.29814239699997197,
+          "height_cm_mean": 32.5725,
+          "s5_shape_ttt_pct": 90.0,
           "canopy_avg_cm_mean": 18.475,
+          "vigor_cv": 0.29814239699997197,
+          "s1_leaf_good_pct": 55.0,
+          "young_fruits_mean": 14.45,
+          "vigor_score_mean": 3.7,
+          "flowers_per_plant_mean": 2.7750000000000004,
+          "canopy_cv": 0.18299393928815635,
+          "s1_healthy_pct": 60.0,
+          "branches_mean": 3.15,
           "plants_flowering_pct": 90.0,
           "branches_cv": 0.37746387709470586,
-          "height_cm_mean": 32.5725,
-          "canopy_cv": 0.18299393928815635,
-          "s5_shape_ttt_pct": 90.0,
-          "height_cv": 0.14923181181154618,
-          "branches_mean": 3.15,
           "s5_orient_upright_pct": 85.0,
-          "s1_leaf_good_pct": 55.0,
-          "s1_healthy_pct": 60.0,
-          "vigor_score_mean": 3.7,
+          "height_cv": 0.14923181181154618,
+          "s2_survival_pct": 90.0,
           "s2_upright_pct": 80.0,
-          "s2_survival_pct": 90.0
+          "planting_doy": 227.0
         }
       },
       "FEATURES_EARLY_CV": [
@@ -2755,8 +2746,8 @@
         "Model_Horizon": "H1 Early (0-45 DAT -> Mkt Fruits/Plant)",
         "Algorithm": "ExtraTrees (+CV)",
         "n_Blocks": 37,
-        "CV_R2": 0.47796940270254207,
-        "CV_MAE": 4.579544391443901,
+        "CV_R2": 0.4779694027025422,
+        "CV_MAE": 4.5795443914439,
         "CV_RMSE": 5.719437788891375,
         "Unit": "fruits/plant"
       },
@@ -2775,9 +2766,9 @@
         "Model_Horizon": "H2 Early Decomposed (0-45 DAT -> 75 DAT Mkt Vol)",
         "Algorithm": "H1 ExtraTrees x ET SFV",
         "n_Blocks": 22,
-        "CV_R2": 0.2358666904734238,
-        "CV_MAE": 9.376087133758775,
-        "CV_RMSE": 11.285077291179471,
+        "CV_R2": 0.2358666904734236,
+        "CV_MAE": 9.376087133758777,
+        "CV_RMSE": 11.285077291179473,
         "Unit": "cm3/plant"
       },
       {
@@ -2787,7 +2778,7 @@
         "n_Blocks": 30,
         "CV_R2": 0.5828230770403708,
         "CV_MAE": 2.1465567046957665,
-        "CV_RMSE": 3.2817801589595654,
+        "CV_RMSE": 3.281780158959565,
         "Unit": "fruits/plant"
       },
       {
@@ -2796,8 +2787,8 @@
         "Algorithm": "Obs60 x RandomForest SFV",
         "n_Blocks": 23,
         "CV_R2": 0.9951960664725128,
-        "CV_MAE": 0.41268948905120967,
-        "CV_RMSE": 0.6216158011476739,
+        "CV_MAE": 0.4126894890512093,
+        "CV_RMSE": 0.6216158011476737,
         "Unit": "cm3/plant"
       },
       {
@@ -2807,7 +2798,7 @@
         "n_Blocks": 23,
         "CV_R2": 0.4520714616084692,
         "CV_MAE": 4.521750648239239,
-        "CV_RMSE": 6.638737721868901,
+        "CV_RMSE": 6.6387377218689005,
         "Unit": "cm3/plant"
       }
     ],
@@ -2968,19 +2959,19 @@
         "category": "Category_A",
         "zone": 1,
         "blocks": 14,
-        "ha": 12.389380530973451,
+        "ha": 12.389380530973453,
         "surv_pct": 77.85714285714286,
-        "mkt_fruits": 14.166160307637401,
-        "sfv_cm3": 1.4586081620237452,
+        "mkt_fruits": 14.1661603076374,
+        "sfv_cm3": 1.458608162023745,
         "mkt_yvol": 20.66246208102524,
         "yri_pct": 26.08304851624667,
-        "kg_plt_base": 0.40428725200182336,
-        "tot_tonnes_base": 187.83110603635666,
-        "tot_tonnes_cons": 154.50623238474503,
-        "tot_tonnes_opt": 222.97370006896531,
+        "kg_plt_base": 0.4042872520018233,
+        "tot_tonnes_base": 187.83110603635663,
+        "tot_tonnes_cons": 154.506232384745,
+        "tot_tonnes_opt": 222.9737000689653,
         "idle_blocks": 4,
         "idle_ha": 3.5398230088495577,
-        "idle_potential_tonnes": 56.42893194087783
+        "idle_potential_tonnes": 56.42893194087782
       },
       {
         "category": "Category_A",
@@ -2991,11 +2982,11 @@
         "mkt_fruits": 16.924828856981136,
         "sfv_cm3": 1.4615062480921637,
         "mkt_yvol": 24.704320049387647,
-        "yri_pct": 31.185246747569153,
+        "yri_pct": 31.185246747569145,
         "kg_plt_base": 0.4833713245873218,
-        "tot_tonnes_base": 202.48666546732443,
+        "tot_tonnes_base": 202.4866654673244,
         "tot_tonnes_cons": 166.56161191667005,
-        "tot_tonnes_opt": 240.37126739346897,
+        "tot_tonnes_opt": 240.3712673934689,
         "idle_blocks": 1,
         "idle_ha": 0.8849557522123894,
         "idle_potential_tonnes": 18.38595253828452
@@ -3008,29 +2999,29 @@
         "surv_pct": 88.125,
         "mkt_fruits": 14.981724137931034,
         "sfv_cm3": 1.454212489276811,
-        "mkt_yvol": 21.70875107819762,
+        "mkt_yvol": 21.70875107819761,
         "yri_pct": 27.403820773117427,
-        "kg_plt_base": 0.42475922198332006,
-        "tot_tonnes_base": 126.9039842807823,
+        "kg_plt_base": 0.42475922198332,
+        "tot_tonnes_base": 126.90398428078232,
         "tot_tonnes_cons": 104.38876126322415,
-        "tot_tonnes_opt": 150.6473103720255,
+        "tot_tonnes_opt": 150.64731037202543,
         "idle_blocks": 4,
         "idle_ha": 3.5398230088495577,
-        "idle_potential_tonnes": 68.28626678209231
+        "idle_potential_tonnes": 68.28626678209233
       },
       {
         "category": "Category_A",
         "zone": 7,
         "blocks": 12,
-        "ha": 10.619469026548673,
+        "ha": 10.619469026548671,
         "surv_pct": 87.5,
         "mkt_fruits": 21.93236490580148,
         "sfv_cm3": 1.480342285032017,
         "mkt_yvol": 32.572513652419865,
-        "yri_pct": 41.117580787837014,
+        "yri_pct": 41.11758078783701,
         "kg_plt_base": 0.6373225022114737,
         "tot_tonnes_base": 279.78084723917465,
-        "tot_tonnes_cons": 230.1423098257727,
+        "tot_tonnes_cons": 230.14230982577277,
         "tot_tonnes_opt": 332.12694123876224,
         "idle_blocks": 0,
         "idle_ha": 0.0,
@@ -3040,9 +3031,9 @@
         "category": "Category_A",
         "zone": 9,
         "blocks": 12,
-        "ha": 10.619469026548673,
+        "ha": 10.619469026548671,
         "surv_pct": 86.66666666666667,
-        "mkt_fruits": 27.245208333333334,
+        "mkt_fruits": 27.24520833333333,
         "sfv_cm3": 1.4225858683254196,
         "mkt_yvol": 39.2109248100846,
         "yri_pct": 49.49751148618151,
@@ -3066,7 +3057,7 @@
         "yri_pct": 34.23959633545599,
         "kg_plt_base": 0.5307137431995679,
         "tot_tonnes_base": 140.84708432200657,
-        "tot_tonnes_cons": 115.85808549068281,
+        "tot_tonnes_cons": 115.85808549068284,
         "tot_tonnes_opt": 167.19911945322067,
         "idle_blocks": 3,
         "idle_ha": 2.6548672566371683,
@@ -3082,10 +3073,10 @@
         "sfv_cm3": 1.6859710427423795,
         "mkt_yvol": 28.443046457191294,
         "yri_pct": 35.90478994146894,
-        "kg_plt_base": 0.5565242440927686,
-        "tot_tonnes_base": 191.29275861456085,
+        "kg_plt_base": 0.5565242440927685,
+        "tot_tonnes_base": 191.2927586145608,
         "tot_tonnes_cons": 157.35372079584843,
-        "tot_tonnes_opt": 227.0830166779303,
+        "tot_tonnes_opt": 227.08301667793023,
         "idle_blocks": 0,
         "idle_ha": 0.0,
         "idle_potential_tonnes": 0.0
@@ -3113,12 +3104,12 @@
         "zone": 8,
         "blocks": 6,
         "ha": 5.3097345132743365,
-        "surv_pct": 91.66666666666667,
+        "surv_pct": 91.66666666666669,
         "mkt_fruits": 7.474166666666666,
         "sfv_cm3": 1.5468113031739816,
-        "mkt_yvol": 11.553295320771289,
+        "mkt_yvol": 11.553295320771287,
         "yri_pct": 14.584184652947748,
-        "kg_plt_base": 0.22605486212069012,
+        "kg_plt_base": 0.2260548621206901,
         "tot_tonnes_base": 52.90481367202976,
         "tot_tonnes_cons": 43.51847576247608,
         "tot_tonnes_opt": 62.80313364937726,
@@ -5791,7 +5782,7 @@
       "young_fruits": 20.15,
       "fruit_length_cm": null,
       "fruit_diameter_cm": null,
-      "mkt_fruits": 18.13,
+      "mkt_fruits": 18.14,
       "sfv_cm3": 1.429,
       "mkt_yvol_cm3": 25.92,
       "yri_pct": 32.72,
@@ -6109,7 +6100,7 @@
       "young_fruits": 22.3,
       "fruit_length_cm": null,
       "fruit_diameter_cm": null,
-      "mkt_fruits": 18.96,
+      "mkt_fruits": 18.95,
       "sfv_cm3": 1.439,
       "mkt_yvol_cm3": 27.27,
       "yri_pct": 34.42,
@@ -6564,7 +6555,7 @@
       "young_fruits": 27.25,
       "fruit_length_cm": 5.81,
       "fruit_diameter_cm": 1.02,
-      "mkt_fruits": 24.53,
+      "mkt_fruits": 24.52,
       "sfv_cm3": 1.598,
       "mkt_yvol_cm3": 39.19,
       "yri_pct": 49.47,
@@ -7827,7 +7818,7 @@
       "young_fruits": 7.85,
       "fruit_length_cm": 5.79,
       "fruit_diameter_cm": 1.0,
-      "mkt_fruits": 7.06,
+      "mkt_fruits": 7.07,
       "sfv_cm3": 1.531,
       "mkt_yvol_cm3": 10.82,
       "yri_pct": 13.65,
@@ -7988,7 +7979,7 @@
       "ext": ".xlsx",
       "size_bytes": 260083,
       "size_human": "254.0 KB",
-      "modified_at": "2026-12-16T13:50:34",
+      "modified_at": "2026-12-16T13:50:35",
       "sha256": "e888679fa42e"
     },
     {
@@ -7998,7 +7989,7 @@
       "ext": ".pdf",
       "size_bytes": 262861,
       "size_human": "256.7 KB",
-      "modified_at": "2026-12-16T13:50:34",
+      "modified_at": "2026-12-16T13:50:35",
       "sha256": "9af12c6ad713"
     },
     {
@@ -8008,7 +7999,7 @@
       "ext": ".pdf",
       "size_bytes": 2138033,
       "size_human": "2.04 MB",
-      "modified_at": "2026-12-16T13:50:34",
+      "modified_at": "2026-12-16T13:50:35",
       "sha256": "e95695ed2616"
     },
     {
@@ -8018,7 +8009,7 @@
       "ext": ".pdf",
       "size_bytes": 414830,
       "size_human": "405.1 KB",
-      "modified_at": "2026-12-16T13:50:34",
+      "modified_at": "2026-12-16T13:50:35",
       "sha256": "66d892bc6c76"
     },
     {
@@ -8028,7 +8019,7 @@
       "ext": ".xlsx",
       "size_bytes": 28453,
       "size_human": "27.8 KB",
-      "modified_at": "2026-12-16T13:50:34",
+      "modified_at": "2026-12-16T13:50:35",
       "sha256": "8995e2e70aa4"
     },
     {
@@ -8038,7 +8029,7 @@
       "ext": ".json",
       "size_bytes": 2079,
       "size_human": "2.0 KB",
-      "modified_at": "2026-12-16T13:50:34",
+      "modified_at": "2026-12-16T13:50:35",
       "sha256": "105dc1db99e5"
     },
     {
@@ -8058,7 +8049,7 @@
       "ext": ".csv",
       "size_bytes": 101272,
       "size_human": "98.9 KB",
-      "modified_at": "2026-12-16T14:38:39",
+      "modified_at": "2026-12-16T14:16:16",
       "sha256": "f210d8a456e9"
     },
     {
@@ -8068,8 +8059,8 @@
       "ext": ".json",
       "size_bytes": 78922,
       "size_human": "77.1 KB",
-      "modified_at": "2026-12-16T14:38:39",
-      "sha256": "9b79f5f56c87"
+      "modified_at": "2026-12-16T14:16:16",
+      "sha256": "4ad60c9aac79"
     },
     {
       "group": "Cleaned ETL Outputs",
@@ -8078,7 +8069,7 @@
       "ext": ".csv",
       "size_bytes": 705345,
       "size_human": "688.8 KB",
-      "modified_at": "2026-12-16T14:38:39",
+      "modified_at": "2026-12-16T14:16:16",
       "sha256": "c91fd3108ffa"
     },
     {
@@ -8086,10 +8077,10 @@
       "name": "QAQC_Chili_Farm_Cleaned.xlsx",
       "rel_path": "data/cleaned/QAQC_Chili_Farm_Cleaned.xlsx",
       "ext": ".xlsx",
-      "size_bytes": 109031,
+      "size_bytes": 109030,
       "size_human": "106.5 KB",
-      "modified_at": "2026-12-16T14:38:39",
-      "sha256": "fbf21694ae80"
+      "modified_at": "2026-12-16T14:16:16",
+      "sha256": "82751aa466b8"
     },
     {
       "group": "Cleaned ETL Outputs",
@@ -8098,7 +8089,7 @@
       "ext": ".csv",
       "size_bytes": 93311,
       "size_human": "91.1 KB",
-      "modified_at": "2026-12-16T14:38:39",
+      "modified_at": "2026-12-16T14:16:16",
       "sha256": "65a94f38b11e"
     },
     {
@@ -8106,20 +8097,20 @@
       "name": "block_predictions.csv",
       "rel_path": "data/processed/block_predictions.csv",
       "ext": ".csv",
-      "size_bytes": 148621,
+      "size_bytes": 148617,
       "size_human": "145.1 KB",
-      "modified_at": "2026-12-16T14:38:51",
-      "sha256": "9efdcc5e1e32"
+      "modified_at": "2026-12-16T14:16:28",
+      "sha256": "c206a130368a"
     },
     {
       "group": "Processed Analytics",
       "name": "cv_metrics.csv",
       "rel_path": "data/processed/cv_metrics.csv",
       "ext": ".csv",
-      "size_bytes": 975,
-      "size_human": "975 B",
-      "modified_at": "2026-12-16T14:38:51",
-      "sha256": "a5d04a4dbf3a"
+      "size_bytes": 973,
+      "size_human": "973 B",
+      "modified_at": "2026-12-16T14:16:28",
+      "sha256": "c3240e1b100a"
     },
     {
       "group": "Processed Analytics",
@@ -8128,7 +8119,7 @@
       "ext": ".csv",
       "size_bytes": 998,
       "size_human": "998 B",
-      "modified_at": "2026-12-16T14:38:51",
+      "modified_at": "2026-12-16T14:16:28",
       "sha256": "13252ac2f471"
     },
     {
@@ -8138,7 +8129,7 @@
       "ext": ".csv",
       "size_bytes": 3609,
       "size_human": "3.5 KB",
-      "modified_at": "2026-12-16T14:46:38",
+      "modified_at": "2026-12-16T14:16:33",
       "sha256": "ed1d72213888"
     },
     {
@@ -8146,20 +8137,20 @@
       "name": "unplanted_blocks.csv",
       "rel_path": "data/processed/unplanted_blocks.csv",
       "ext": ".csv",
-      "size_bytes": 10310,
+      "size_bytes": 10306,
       "size_human": "10.1 KB",
-      "modified_at": "2026-12-16T14:38:51",
-      "sha256": "304a0cea6a41"
+      "modified_at": "2026-12-16T14:16:28",
+      "sha256": "7b4699857add"
     },
     {
       "group": "Processed Analytics",
       "name": "zone_summary.csv",
       "rel_path": "data/processed/zone_summary.csv",
       "ext": ".csv",
-      "size_bytes": 2365,
+      "size_bytes": 2366,
       "size_human": "2.3 KB",
-      "modified_at": "2026-12-16T14:38:51",
-      "sha256": "b911499ecb7c"
+      "modified_at": "2026-12-16T14:16:28",
+      "sha256": "54afcfe32871"
     },
     {
       "group": "System Configuration",
@@ -8178,7 +8169,7 @@
       "ext": ".json",
       "size_bytes": 26,
       "size_human": "26 B",
-      "modified_at": "2026-12-16T14:38:54",
+      "modified_at": "2026-12-16T14:16:32",
       "sha256": "c2e8e730da6a"
     },
     {
@@ -8188,7 +8179,7 @@
       "ext": ".json",
       "size_bytes": 5243,
       "size_human": "5.1 KB",
-      "modified_at": "2026-12-16T14:46:37",
+      "modified_at": "2026-12-16T14:16:30",
       "sha256": "68ed0f9f2351"
     },
     {
@@ -8198,7 +8189,7 @@
       "ext": ".csv",
       "size_bytes": 4738,
       "size_human": "4.6 KB",
-      "modified_at": "2026-12-16T13:57:26",
+      "modified_at": "2026-12-16T13:57:27",
       "sha256": "8fab90a889da"
     },
     {
@@ -8218,7 +8209,7 @@
       "ext": ".joblib",
       "size_bytes": 728922,
       "size_human": "711.8 KB",
-      "modified_at": "2026-12-16T14:38:44",
+      "modified_at": "2026-12-16T14:16:21",
       "sha256": "dc55a0fe91cf"
     },
     {
@@ -8228,7 +8219,7 @@
       "ext": ".joblib",
       "size_bytes": 455962,
       "size_human": "445.3 KB",
-      "modified_at": "2026-12-16T14:38:44",
+      "modified_at": "2026-12-16T14:16:21",
       "sha256": "729e074b3026"
     },
     {
@@ -8238,7 +8229,7 @@
       "ext": ".joblib",
       "size_bytes": 455754,
       "size_human": "445.1 KB",
-      "modified_at": "2026-12-16T14:38:44",
+      "modified_at": "2026-12-16T14:16:21",
       "sha256": "3716e331bba6"
     },
     {
@@ -8248,7 +8239,7 @@
       "ext": ".joblib",
       "size_bytes": 432842,
       "size_human": "422.7 KB",
-      "modified_at": "2026-12-16T14:38:50",
+      "modified_at": "2026-12-16T14:16:28",
       "sha256": "d0c2f72cb2d1"
     },
     {
@@ -8258,7 +8249,7 @@
       "ext": ".joblib",
       "size_bytes": 349818,
       "size_human": "341.6 KB",
-      "modified_at": "2026-12-16T14:38:50",
+      "modified_at": "2026-12-16T14:16:28",
       "sha256": "81b4ea2e1a92"
     },
     {
@@ -8268,7 +8259,7 @@
       "ext": ".joblib",
       "size_bytes": 351210,
       "size_human": "343.0 KB",
-      "modified_at": "2026-12-16T14:38:50",
+      "modified_at": "2026-12-16T14:16:28",
       "sha256": "aae4bfd82ec3"
     },
     {
@@ -8276,20 +8267,20 @@
       "name": "model_metadata.json",
       "rel_path": "models/artifacts/model_metadata.json",
       "ext": ".json",
-      "size_bytes": 3093,
+      "size_bytes": 3094,
       "size_human": "3.0 KB",
-      "modified_at": "2026-12-16T14:38:51",
-      "sha256": "38ea990a3fce"
+      "modified_at": "2026-12-16T14:16:28",
+      "sha256": "1baf2a692ed6"
     },
     {
       "group": "Live Excel Exports",
       "name": "RedSky86_Master_Cashflow_Workbook.xlsx",
       "rel_path": "exports/RedSky86_Master_Cashflow_Workbook.xlsx",
       "ext": ".xlsx",
-      "size_bytes": 34406,
+      "size_bytes": 34410,
       "size_human": "33.6 KB",
-      "modified_at": "2026-12-16T14:46:38",
-      "sha256": "8e83c2324997"
+      "modified_at": "2026-12-16T14:16:33",
+      "sha256": "917936c0da03"
     }
   ]
 }

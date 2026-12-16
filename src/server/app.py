@@ -393,4 +393,8 @@ def api_download_file(path: str = Query(...)):
     return FileResponse(path=str(candidate), filename=candidate.name)
 
 
+from src.server.pg_api import router as pg_v1_router
+
+app.include_router(pg_v1_router)
+
 app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
