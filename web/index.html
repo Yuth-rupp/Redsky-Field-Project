@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Red Sky 86 F1 — Enterprise Agronomic &amp; Real-Time Cashflow Platform</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- LEFT NAVIGATION SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">RS86</div>
+        <div class="brand-copy">
+          <h1>Red Sky 86 F1</h1>
+          <p>100-ha Chili Intelligence v5.0</p>
+        </div>
+      </div>
+
+      <div class="sidebar-section-label">Operational Workspaces</div>
+      <nav class="nav-list">
+        <button class="nav-btn active" data-view="executive">
+          <span class="nav-btn-left"><span class="nav-icon">&#9638;</span> Executive Command</span>
+          <span class="nav-badge" id="badgeZones">10 Zones</span>
+        </button>
+        <button class="nav-btn" data-view="cleaning">
+          <span class="nav-btn-left"><span class="nav-icon">&#10004;</span> Dataset Cleaning</span>
+          <span class="nav-badge" id="badgeAnomalies">1,597</span>
+        </button>
+        <button class="nav-btn" data-view="cashflow">
+          <span class="nav-btn-left"><span class="nav-icon">$</span> Real-System Cashflow</span>
+          <span class="nav-badge" id="badgeNetCf">Live</span>
+        </button>
+        <button class="nav-btn" data-view="blocks">
+          <span class="nav-btn-left"><span class="nav-icon">&#9641;</span> Block Explorer</span>
+          <span class="nav-badge" id="badgeBlocks">113</span>
+        </button>
+        <button class="nav-btn" data-view="ml">
+          <span class="nav-btn-left"><span class="nav-icon">&#9881;</span> ML Yield &amp; Soil Lab</span>
+          <span class="nav-badge">v5 ML</span>
+        </button>
+        <button class="nav-btn" data-view="files">
+          <span class="nav-btn-left"><span class="nav-icon">&#8635;</span> Real-Time File Sync</span>
+          <span class="nav-badge" id="badgeFiles">31</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="dl-action primary-dl" id="lnkDownloadMasterXlsx" href="/api/files/download?path=exports/RedSky86_Master_Cashflow_Workbook.xlsx">
+          <span>Master Cashflow (.xlsx)</span>
+          <span>&#8595;</span>
+        </a>
+        <a class="dl-action" id="lnkDownloadCleanXlsx" href="/api/files/download?path=data/cleaned/QAQC_Chili_Farm_Cleaned.xlsx">
+          <span>Cleaned Dataset (.xlsx)</span>
+          <span>&#8595;</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+    <div class="main-area">
+      <!-- TOP STICKY COMMAND BAR -->
+      <header class="command-bar">
+        <div class="view-title-wrap">
+          <h2 id="activeViewTitle">Executive Command Center</h2>
+          <p class="view-subtitle" id="activeViewSubtitle">Real-time 100-ha production forecast, spatial block health &amp; commercial treasury overview</p>
+        </div>
+
+        <div class="command-controls">
+          <div class="sync-pill" id="liveSyncPill" title="Watchdog file monitor + SSE stream">
+            <span class="pulse-dot"></span>
+            <span id="liveSyncText">Connecting Live Sync...</span>
+          </div>
+
+          <div class="ctrl-chip">
+            <label for="gDensity">Layout</label>
+            <select id="gDensity">
+              <option value="Double Row">Double Row (48k/ha)</option>
+              <option value="Single Row">Single Row (36k/ha)</option>
+            </select>
+          </div>
+
+          <div class="ctrl-chip">
+            <label for="gScenario">Yield</label>
+            <select id="gScenario">
+              <option value="Base">Base Case</option>
+              <option value="Conservative">Conservative</option>
+              <option value="Optimistic">Optimistic</option>
+            </select>
+          </div>
+
+          <div class="ctrl-chip">
+            <label for="gFert">Nutrients</label>
+            <select id="gFert">
+              <option value="Soil-Adjusted">Soil-Adjusted (-52.4%)</option>
+              <option value="Guide Standard">Guide Standard</option>
+            </select>
+          </div>
+
+          <div class="ctrl-chip">
+            <label for="gIdle">15 Idle Blocks</label>
+            <select id="gIdle">
+              <option value="false">Hold Idle (86.7 ha)</option>
+              <option value="true">+Simulate Planting (100 ha)</option>
+            </select>
+          </div>
+
+          <button class="btn btn-primary" id="btnRunPipeline" title="Re-clean raw Excel, retrain ML, rebuild Cashflow & Excel">
+            &#8635; Sync Files Now
+          </button>
+        </div>
+      </header>
+
+      <main class="workspace-body">
+        <!-- ==================== VIEW 1: EXECUTIVE COMMAND ==================== -->
+        <section id="view-executive" class="view-panel active">
+          <div class="kpi-strip" id="execKpiStrip"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>Monthly Harvest Production Trajectory (Tonnes)</h3>
+                  <p>Staggered 75&ndash;135 DAT 5-pick harvest curve split by Category A (Odd Zones) &amp; Category B (Even Zones)</p>
+                </div>
+              </div>
+              <div class="chart-box"><canvas id="chartExecHarvest"></canvas></div>
+            </div>
+
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>Real-System Net Cash Flow &amp; Treasury Reserve (USD)</h3>
+                  <p id="execCashChartSub">Live commercial cash inflows, stage-timed OPEX outflows &amp; cumulative working capital</p>
+                </div>
+                <button class="btn btn-sm" onclick="window.switchView('cashflow')">Configure Prices &amp; Presets &rarr;</button>
+              </div>
+              <div class="chart-box"><canvas id="chartExecCash"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Interactive 10-Zone x 113-Block Spatial Map -->
+          <div class="card">
+            <div class="card-hdr">
+              <div>
+                <h3>Interactive 10-Zone &times; 113-Block Spatial Farm Grid (Click Any Block to Inspect or Edit Live)</h3>
+                <p>Color-coded by 7-DAT Survival QA/QC threshold; dashed tiles represent the 15 unplanted reserve blocks (`13.27 ha`)</p>
+              </div>
+              <div class="spatial-legend">
+                <span class="leg-item"><span class="leg-swatch" style="background:#86efac"></span> GREEN (&ge;95%)</span>
+                <span class="leg-item"><span class="leg-swatch" style="background:#fcd34d"></span> YELLOW (90&ndash;94%)</span>
+                <span class="leg-item"><span class="leg-swatch" style="background:#fca5a5"></span> RED (&lt;90%)</span>
+                <span class="leg-item"><span class="leg-swatch" style="background:#cbd5e1"></span> Unverified / Idle</span>
+              </div>
+            </div>
+            <div class="zone-map-grid" id="spatialZoneGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <div>
+                <h3>Operational &amp; Treasury Diagnostic Alerts</h3>
+                <p>Automated agronomic and working-capital risk intelligence derived from cleaned block &amp; lab records</p>
+              </div>
+            </div>
+            <div class="callout-grid" id="execDiagnostics"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <div>
+                <h3>Zone-by-Zone Production, Idle Capacity &amp; Revenue Performance</h3>
+                <p>Updates live with Layout Density, Yield Scenario, Idle Expansion, and Commercial Pricing Mode</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table id="execZoneTable">
+                <thead>
+                  <tr>
+                    <th>Zone</th>
+                    <th>Category</th>
+                    <th>Planted Blocks</th>
+                    <th>Idle Blocks</th>
+                    <th>Active Area (ha)</th>
+                    <th>7-DAT Survival</th>
+                    <th>Mkt Fruits/Plt</th>
+                    <th>Fruit Vol (cm&sup3;)</th>
+                    <th>Yield Realization</th>
+                    <th>Active Harvest (t)</th>
+                    <th>Gross Revenue ($)</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: DATASET CLEANING STUDIO ==================== -->
+        <section id="view-cleaning" class="view-panel">
+          <div class="kpi-strip" id="cleanKpiStrip"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>0&ndash;150 DAT Agronomic Stage Completeness Funnel</h3>
+                  <p>Validates block measurement coverage from Nursery Transplant (0 DAT) through Sizing (75 DAT)</p>
+                </div>
+              </div>
+              <div id="cleanStageFunnel"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>Live Raw Field Workbook Drop-In &amp; Auto-Cleaner</h3>
+                  <p>Upload an updated 334-column field QA/QC `.xlsx` file (or save directly into <code>data/raw/field_qaqc/</code>)</p>
+                </div>
+              </div>
+              <div class="dropzone" id="rawUploadDropzone">
+                <input type="file" id="rawWorkbookInput" accept=".xlsx" style="display:none" />
+                <strong style="display:block; font-size:0.95rem; color:var(--brand-900); margin-bottom:4px;">
+                  Click or Drop Raw Field QA/QC Excel Workbook (.xlsx)
+                </strong>
+                <span style="font-size:0.8rem; color:var(--text-muted);">
+                  Automatically repairs off-by-one stage formulas, year-1900 pest dates, orphan spacer rows, out-of-range plant traits &amp; retrains ML + Cashflow live.
+                </span>
+              </div>
+              <div id="cleanMetaSummary" style="margin-top:14px; font-size:0.81rem; color:var(--text-secondary);"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <div>
+                <h3>15 Automated Raw-to-Clean Data Quality Rules &amp; Remediation Summary</h3>
+                <p>Executed directly on <code>D1. QAQC Raw Data</code> using <code>config/raw_column_schema.csv</code></p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table id="cleanRulesTable">
+                <thead>
+                  <tr>
+                    <th>Issue Code</th>
+                    <th>Severity</th>
+                    <th>Category</th>
+                    <th>Affected Cells</th>
+                    <th>Affected Rows</th>
+                    <th class="text-left">Example Excel Cells</th>
+                    <th class="text-left">Automated Cleaning &amp; Remediation Action</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <div>
+                <h3>Cell-Level Repair &amp; Anomaly Inspector</h3>
+                <p>Trace exact Excel cell coordinates, raw corrupted values/formulas, and cleaned outputs</p>
+              </div>
+              <div class="filter-bar" style="margin:0;">
+                <select id="cleanSevFilter">
+                  <option value="ALL">All Severities</option>
+                  <option value="HIGH">HIGH Severity</option>
+                  <option value="MEDIUM">MEDIUM Severity</option>
+                  <option value="LOW">LOW Severity</option>
+                </select>
+                <select id="cleanRuleFilter">
+                  <option value="ALL">All 15 Rules</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:380px; overflow-y:auto;">
+              <table id="cleanEventsTable">
+                <thead>
+                  <tr>
+                    <th>Cell</th>
+                    <th>Block</th>
+                    <th>Severity</th>
+                    <th>Issue Code</th>
+                    <th class="text-left">Raw Value / Formula</th>
+                    <th class="text-left">Cleaned Output</th>
+                    <th class="text-left">Diagnostic Detail</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: REAL-SYSTEM CASHFLOW ==================== -->
+        <section id="view-cashflow" class="view-panel">
+          <div class="card">
+            <div class="card-hdr">
+              <div>
+                <h3>Commercial Financial Presets &amp; Real-System Assumption Studio</h3>
+                <p>Changes persist automatically to <code>config/financial_defaults.json</code> and rebuild <code>RedSky86_Master_Cashflow_Workbook.xlsx</code></p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn" id="btnExportCfCsv">Export Cashflow CSV</button>
+                <a class="btn btn-primary" href="/api/files/download?path=exports/RedSky86_Master_Cashflow_Workbook.xlsx">Download Synced Excel (.xlsx)</a>
+              </div>
+            </div>
+
+            <div class="preset-bar" id="presetCardsBar"></div>
+
+            <div class="filter-bar" style="background:var(--brand-50); padding:10px 12px; border-radius:10px; border:1px solid var(--border-color);">
+              <strong style="font-size:0.79rem; color:var(--brand-900);">Commercial Mechanics:</strong>
+              <label style="font-size:0.78rem;">Pricing Mode:
+                <select id="cfPricingMode">
+                  <option value="Graded Commercial (Grade A + B + Cull)">Graded Packout (Grade A + Grade B + Shrink)</option>
+                  <option value="Flat Farm-Gate Price (100% Volume)">Flat Farm-Gate Price (100% Gross Volume)</option>
+                </select>
+              </label>
+              <label style="font-size:0.78rem;">Buyer Payment Terms:
+                <select id="cfPaymentTerms">
+                  <option value="Spot Cash (0-Day)">Spot Cash (0-Day Settlement)</option>
+                  <option value="15-Day Split (50% Spot / 50% Next Mo)">15-Day Off-Taker Split (50% / 50%)</option>
+                  <option value="30-Day Net Credit (1-Mo Lag)">30-Day Net Credit (1-Month Lag)</option>
+                </select>
+              </label>
+              <label style="font-size:0.78rem;">Harvest Pick Curve:
+                <select id="cfHarvestCurve">
+                  <option value="Equal 5-Pick (20% x 5)">Equal 5-Pick (20% &times; 5 Picks)</option>
+                  <option value="Bell-Curve Commercial (15/25/25/20/15%)">Bell-Curve Commercial (15/25/25/20/15%)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="param-groups" id="cfParamGroups"></div>
+          </div>
+
+          <div class="kpi-strip" id="cfKpiStrip"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>Monthly Cash Inflow, Operating Outflow &amp; Treasury Curve</h3>
+                  <p>Tracks pre-harvest working capital drawdown (Jun&ndash;Aug 2026) and harvest payback recovery</p>
+                </div>
+              </div>
+              <div class="chart-box"><canvas id="chartCfWaterfall"></canvas></div>
+            </div>
+
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>Operating Cost Structure Breakdown &amp; Soil-Test Savings</h3>
+                  <p>Share of full-cycle outflows across Nutrients, Establishment, IPM, Field Labor, Picking &amp; Overhead</p>
+                </div>
+              </div>
+              <div class="chart-box"><canvas id="chartCfCostDonut"></canvas></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <div>
+                <h3>Full-Cycle Physical &amp; Commercial Cash Flow Statement (USD)</h3>
+                <p>Synchronized line-for-line with Sheet <code>02_Real_System_Cashflow</code> in the Master Excel Workbook</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table id="cfStatementTable">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>2D Price &times; Yield Stress-Test Sensitivity Matrix (Net Cash Flow $)</h3>
+                  <p>Evaluates full-cycle profitability across &plusmn;20% market price shocks and &plusmn;20% yield shocks</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table id="cfSensitivityTable">
+                  <thead></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>Actual Farm Cash Ledger (Receipts &amp; Vouchers)</h3>
+                  <p>Record real farm sales receipts or expense vouchers to track Actual vs. Forecast cashflow</p>
+                </div>
+              </div>
+              <form id="ledgerForm" class="filter-bar" style="margin-bottom:12px;">
+                <input type="date" id="ldgDate" value="2026-09-20" required />
+                <select id="ldgType">
+                  <option value="INFLOW">Cash Inflow (+)</option>
+                  <option value="OUTFLOW">Expense Outflow (-)</option>
+                </select>
+                <select id="ldgCat">
+                  <option value="Chili Harvest Sale">Chili Harvest Sale</option>
+                  <option value="Fertilizer Purchase">Fertilizer Purchase</option>
+                  <option value="Seed & Land Prep">Seed &amp; Land Prep</option>
+                  <option value="IPM & Irrigation">IPM &amp; Irrigation</option>
+                  <option value="Field & Harvest Labor">Field &amp; Harvest Labor</option>
+                  <option value="Farm Overhead">Farm Overhead</option>
+                </select>
+                <input type="text" id="ldgDesc" placeholder="Voucher / Buyer note..." style="flex:1; min-width:130px;" />
+                <input type="number" id="ldgAmt" placeholder="USD ($)" min="0.01" step="0.01" style="width:105px;" required />
+                <button type="submit" class="btn btn-primary">+ Log Entry</button>
+              </form>
+              <div class="table-wrap" style="max-height:240px; overflow-y:auto;">
+                <table id="ledgerTable">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Type</th>
+                      <th>Category</th>
+                      <th class="text-left">Description</th>
+                      <th>Amount ($)</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: BLOCK EXPLORER & LIVE ENTRY ==================== -->
+        <section id="view-blocks" class="view-panel">
+          <div class="card">
+            <div class="card-hdr">
+              <div>
+                <h3>113-Block Agronomic Yield &amp; Revenue Explorer (With Live Field Override Editor)</h3>
+                <p>Click <strong>Edit / Plant</strong> on any row to update field measurements, plant an idle block, or log actual harvest kg</p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn" id="btnResetOverrides">Reset All Live Block Edits</button>
+                <button class="btn btn-primary" id="btnExportBlocksCsv">Export Filtered CSV</button>
+              </div>
+            </div>
+
+            <div class="filter-bar">
+              <input type="text" id="fBlkSearch" placeholder="Search Block ID (e.g. A01, B12)..." />
+              <select id="fBlkCat">
+                <option value="ALL">All Categories</option>
+                <option value="Category A">Category A (Odd Zones)</option>
+                <option value="Category B">Category B (Even Zones)</option>
+              </select>
+              <select id="fBlkZone">
+                <option value="ALL">All Zones (1&ndash;10)</option>
+              </select>
+              <select id="fBlkQc">
+                <option value="ALL">All Survival QC Bands</option>
+                <option value="GREEN">GREEN (&ge;95%)</option>
+                <option value="YELLOW">YELLOW (90&ndash;&lt;95%)</option>
+                <option value="RED">RED (&lt;90%)</option>
+                <option value="UNVERIFIED">UNVERIFIED / Idle</option>
+              </select>
+              <span id="blkShowingCount" style="margin-left:auto; font-size:0.8rem; color:var(--text-muted); font-weight:600;"></span>
+            </div>
+
+            <div class="table-wrap" style="max-height:580px; overflow-y:auto;">
+              <table id="blocksExplorerTable">
+                <thead>
+                  <tr>
+                    <th>Block</th>
+                    <th>Zone</th>
+                    <th>Category</th>
+                    <th>Planting Date</th>
+                    <th>Forecast Tier</th>
+                    <th>QC Band</th>
+                    <th>7-DAT Surv</th>
+                    <th>30d Height</th>
+                    <th>Mkt Fruits</th>
+                    <th>SFV (cm&sup3;)</th>
+                    <th>Active Harvest (kg)</th>
+                    <th>Gross Revenue ($)</th>
+                    <th>Harvest Window</th>
+                    <th>Live Field Edit</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 5: ML YIELD & SOIL LAB ==================== -->
+        <section id="view-ml" class="view-panel">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>Interactive Single-Block ML What-If Yield &amp; Profit Predictor</h3>
+                  <p>Runs live inference against trained <code>joblib</code> ExtraTrees (Cat A) &amp; RandomForest (Cat B) pipelines</p>
+                </div>
+                <button class="btn btn-primary btn-sm" id="btnRunPredictor">Run Live ML Inference</button>
+              </div>
+
+              <div class="modal-form-grid" style="margin:0 0 14px;">
+                <div class="form-field">
+                  <label>Target Zone (1&ndash;10)</label>
+                  <select id="simZone">
+                    <option value="1">Zone 1 (Category A - Odd)</option>
+                    <option value="2">Zone 2 (Category B - Even)</option>
+                    <option value="3">Zone 3 (Category A - Odd)</option>
+                    <option value="4">Zone 4 (Category B - Even)</option>
+                    <option value="5">Zone 5 (Category A - Odd)</option>
+                    <option value="6">Zone 6 (Category B - Even)</option>
+                    <option value="7" selected>Zone 7 (Category A - Odd)</option>
+                    <option value="8">Zone 8 (Category B - Even)</option>
+                    <option value="9">Zone 9 (Category A - Odd)</option>
+                    <option value="10">Zone 10 (Category B - Even)</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>Row Layout Density</label>
+                  <select id="simDensity">
+                    <option value="Double Row">Double Row (48,000/ha)</option>
+                    <option value="Single Row">Single Row (36,000/ha)</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>Planting Day of Year (150&ndash;300)</label>
+                  <input type="number" id="simDoy" value="205" min="1" max="365" />
+                </div>
+                <div class="form-field">
+                  <label>7-DAT Plant Survival (%)</label>
+                  <input type="number" id="simSurv" value="93.0" min="10" max="100" step="0.5" />
+                </div>
+                <div class="form-field">
+                  <label>30-DAT Mean Height (cm)</label>
+                  <input type="number" id="simHeight" value="33.5" min="5" max="120" step="0.5" />
+                </div>
+                <div class="form-field">
+                  <label>30-DAT Mean Canopy (cm)</label>
+                  <input type="number" id="simCanopy" value="18.5" min="5" max="100" step="0.5" />
+                </div>
+                <div class="form-field">
+                  <label>45-DAT Plants Flowering (%)</label>
+                  <input type="number" id="simFlowerPct" value="80.0" min="0" max="100" step="1" />
+                </div>
+                <div class="form-field">
+                  <label>Optional 60-DAT Observed Mkt Fruits</label>
+                  <input type="number" id="simObsFruits" placeholder="Leave blank for Early H2" min="0" max="120" step="0.5" />
+                </div>
+              </div>
+
+              <div id="simResultBox" style="background:var(--brand-50); border:1px solid var(--border-strong); border-radius:10px; padding:13px 15px;"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>5-Fold Out-of-Fold Cross-Validation Benchmark</h3>
+                  <p>Physics-decomposed volume prediction (`Mkt Fruits &times; Single-Fruit Volume`)</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table id="mlCvTable">
+                  <thead>
+                    <tr>
+                      <th>Category</th>
+                      <th>Horizon</th>
+                      <th>Algorithm</th>
+                      <th>n</th>
+                      <th>CV R&sup2;</th>
+                      <th>MAE</th>
+                      <th>Unit</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div style="margin-top:14px; font-size:0.8rem; color:var(--text-secondary);">
+                <strong>Why Decomposed Category Modeling?</strong> Odd zones (Category A) and Even zones (Category B) exhibit distinct planting cohorts and fruit-set regimes. Predicting <code>single_fruit_vol_cm3</code> and multiplying by observed 60-DAT <code>mkt_fruits_per_plant</code> achieves <strong>R&sup2; = 0.900</strong> (Cat A) and <strong>R&sup2; = 0.995</strong> (Cat B).
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>Category A (Odd Zones) — H1 Early Feature Drivers</h3>
+                  <p>ExtraTrees Regressor (+Plant Uniformity CV)</p>
+                </div>
+              </div>
+              <div id="mlFiCatA"></div>
+            </div>
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>Category B (Even Zones) — H1 Early Feature Drivers</h3>
+                  <p>RandomForest Regressor (+Plant Uniformity CV)</p>
+                </div>
+              </div>
+              <div id="mlFiCatB"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <div>
+                <h3>MAFF / GDA Soil Laboratory Evidence (DSSA Lab ID 11/23 — Fields A1 &amp; A2)</h3>
+                <p>Agronomic &amp; financial justification for eliminating 95.4 t Lime and 34.7 t Super Phosphate (`130.1 t` saved)</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table id="mlSoilTable">
+                <thead>
+                  <tr>
+                    <th>Soil Parameter</th>
+                    <th>Field A1</th>
+                    <th>Field A2</th>
+                    <th>Chili Optimal Target</th>
+                    <th class="text-left">Agronomic &amp; Cashflow Decision</th>
+                    <th>86.7-ha Impact</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 6: REAL-TIME FILE SYNC ==================== -->
+        <section id="view-files" class="view-panel">
+          <div class="kpi-strip" id="filesKpiStrip"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>Real-Time Watchdog &amp; Pipeline Sync Event Stream</h3>
+                  <p>Every disk edit to <code>data/raw/</code>, <code>config/</code>, or Web UI settings automatically triggers incremental sync</p>
+                </div>
+              </div>
+              <div class="table-wrap" style="max-height:280px; overflow-y:auto;">
+                <table id="syncHistoryTable">
+                  <thead>
+                    <tr>
+                      <th>Timestamp</th>
+                      <th>Trigger Source</th>
+                      <th>Mode</th>
+                      <th class="text-left">Executed Stages</th>
+                      <th>Duration</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3>How Real-Time File Synchronization Works</h3>
+                  <p>Bidirectional disk &harr; pipeline &harr; Excel &harr; browser architecture</p>
+                </div>
+              </div>
+              <div class="callout-grid" style="grid-template-columns:1fr;">
+                <div class="callout">
+                  <strong>1. Edit or Drop Raw Excel Workbooks Directly on Disk</strong>
+                  Save edits to <code>data/raw/field_qaqc/QA_QC-Management_DNTY-UKMAC.xlsx</code> in Microsoft Excel. Watchdog detects the save within 0.75s, runs <code>data_cleaner &rarr; yield_model &rarr; cashflow_engine &rarr; excel_exporter</code>, and pushes live charts to your browser.
+                </div>
+                <div class="callout">
+                  <strong>2. Edit JSON Configs or Web Cashflow Sliders</strong>
+                  Modify <code>config/financial_defaults.json</code> in VS Code or change any input in Tab 3. Both update the live 6-sheet <code>exports/RedSky86_Master_Cashflow_Workbook.xlsx</code> automatically.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <div>
+                <h3>Live Project File Manifest (SHA-256 Integrity &amp; Direct Download)</h3>
+                <p>All organized project files across Raw, Cleaned, Processed, Config, Models, and Live Excel Exports</p>
+              </div>
+              <select id="fileGroupFilter" style="padding:6px 10px; border-radius:8px; border:1px solid var(--border-strong);">
+                <option value="ALL">All File Groups</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table id="filesManifestTable">
+                <thead>
+                  <tr>
+                    <th>Group</th>
+                    <th>File Name</th>
+                    <th class="text-left">Workspace Relative Path</th>
+                    <th>Size</th>
+                    <th>Last Modified</th>
+                    <th>SHA-256</th>
+                    <th>Download</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- LIVE BLOCK INSPECTOR & FIELD OVERRIDE MODAL -->
+  <div class="modal-backdrop" id="blockModal">
+    <div class="modal-card">
+      <div class="card-hdr" style="margin-bottom:8px;">
+        <div>
+          <h3 id="bmTitle">Block Inspector &amp; Live Field Update</h3>
+          <p id="bmSub">Save field measurements or plant an idle block — triggers live ML &amp; Cashflow recalculation</p>
+        </div>
+        <button class="btn btn-sm" id="btnCloseBlockModal">&#10005; Close</button>
+      </div>
+      <form id="blockOverrideForm">
+        <input type="hidden" id="bmBlockId" />
+        <div class="modal-form-grid">
+          <div class="form-field">
+            <label>Planting Date (YYYY-MM-DD)</label>
+            <input type="date" id="bmPlantDate" />
+          </div>
+          <div class="form-field">
+            <label>7-DAT Verified Survival (%)</label>
+            <input type="number" id="bmSurvival" min="0" max="100" step="0.5" placeholder="e.g. 95.0" />
+          </div>
+          <div class="form-field">
+            <label>30-DAT Mean Plant Height (cm)</label>
+            <input type="number" id="bmHeight" min="1" max="150" step="0.1" />
+          </div>
+          <div class="form-field">
+            <label>30-DAT Mean Canopy Width (cm)</label>
+            <input type="number" id="bmCanopy" min="1" max="120" step="0.1" />
+          </div>
+          <div class="form-field">
+            <label>30-DAT Vigor Score (1&ndash;5)</label>
+            <input type="number" id="bmVigor" min="1" max="5" step="0.1" />
+          </div>
+          <div class="form-field">
+            <label>45-DAT Flowering Plants (%)</label>
+            <input type="number" id="bmFloweringPct" min="0" max="100" step="0.5" />
+          </div>
+          <div class="form-field">
+            <label>60-DAT Young Fruits / Plant</label>
+            <input type="number" id="bmYoungFruits" min="0" max="200" step="0.1" />
+          </div>
+          <div class="form-field">
+            <label>Actual Cumulative Harvested (kg)</label>
+            <input type="number" id="bmActualHarvest" min="0" step="1" placeholder="Optional actual override" />
+          </div>
+        </div>
+        <div id="bmIssuesNote" style="font-size:0.77rem; color:var(--text-muted); margin-bottom:14px;"></div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn" id="btnCancelBlockModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save to Disk &amp; Recalculate Live</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- REAL-TIME TOAST NOTIFICATIONS -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="js/offline-snapshot.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
