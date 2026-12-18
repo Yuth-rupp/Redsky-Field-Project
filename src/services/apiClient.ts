@@ -8,10 +8,31 @@ import type {
 } from '../data/farmTypes';
 
 export const DEFAULT_API_URL =
-  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) ||
-  'http://127.0.0.1:8050/api/v1';
+  (typeof import.meta !== 'undefined' &&
+    (import.meta.env?.VITE_API_BASE_URL || import.meta.env?.VITE_API_URL)) ||
+  'http://localhost:8000/api/v1';
 
 const STORAGE_KEY = 'rs86_api_url';
+
+export function isStaticHostingEnvironment(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    host.endsWith('.vercel.app') ||
+    host.endsWith('.netlify.app') ||
+    host.endsWith('.github.io') ||
+    host.endsWith('.pages.dev')
+  );
+}
+
+export function hasCustomSavedApiUrl(): boolean {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return Boolean(saved && saved.trim() && !saved.includes('localhost') && !saved.includes('127.0.0.1'));
+  } catch {
+    return false;
+  }
+}
 
 export interface ApiResult<T = unknown> {
   ok: boolean;

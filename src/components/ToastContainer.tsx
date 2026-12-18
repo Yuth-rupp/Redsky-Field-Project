@@ -1,72 +1,45 @@
 import React from 'react';
-import { CheckCircle2, Database, HardDrive, Info, X, AlertCircle } from 'lucide-react';
-import type { ToastMessage } from '../data/farmTypes';
+import { AlertTriangle, CheckCircle2, Database, Info, X } from 'lucide-react';
+import { useFarmState } from '../hooks/useFarmState';
 
-interface ToastContainerProps {
-  toasts: ToastMessage[];
-  onDismiss: (id: string) => void;
-}
-
-export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismiss }) => {
+export const ToastContainer: React.FC = () => {
+  const { toasts, dismissToast } = useFarmState();
   if (toasts.length === 0) return null;
 
   return (
-    <div
-      aria-live="polite"
-      className="no-print fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
-    >
-      {toasts.map((toast) => {
-        const toneClasses =
-          toast.tone === 'postgresql'
-            ? 'border-emerald-300 bg-white text-slate-900 dark:border-emerald-700 dark:bg-slate-900 dark:text-white'
-            : toast.tone === 'local'
-            ? 'border-amber-300 bg-white text-slate-900 dark:border-amber-700 dark:bg-slate-900 dark:text-white'
-            : toast.tone === 'error'
-            ? 'border-rose-300 bg-white text-slate-900 dark:border-rose-700 dark:bg-slate-900 dark:text-white'
-            : 'border-slate-200 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white';
-
-        const Icon =
-          toast.tone === 'postgresql'
-            ? Database
-            : toast.tone === 'local'
-            ? HardDrive
-            : toast.tone === 'error'
-            ? AlertCircle
-            : Info;
-
-        const iconTone =
-          toast.tone === 'postgresql'
-            ? 'text-emerald-600 dark:text-emerald-400'
-            : toast.tone === 'local'
-            ? 'text-amber-600 dark:text-amber-400'
-            : toast.tone === 'error'
-            ? 'text-rose-600 dark:text-rose-400'
-            : 'text-[#0D9488]';
+    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0">
+      {toasts.map((t) => {
+        const icon =
+          t.tone === 'postgresql' ? (
+            <Database className="h-4 w-4 text-emerald-500" />
+          ) : t.tone === 'error' ? (
+            <AlertTriangle className="h-4 w-4 text-rose-500" />
+          ) : t.tone === 'local' ? (
+            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+          ) : (
+            <Info className="h-4 w-4 text-sky-500" />
+          );
 
         return (
           <div
-            key={toast.id}
-            role="status"
-            className={`flex items-start gap-3 rounded-xl border p-3.5 shadow-lg transition-all ${toneClasses}`}
+            key={t.id}
+            className="pointer-events-auto flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-lg dark:border-slate-800 dark:bg-[#0F172A]"
           >
-            <Icon className={`mt-0.5 h-4.5 w-4.5 shrink-0 ${iconTone}`} />
+            <div className="mt-0.5 shrink-0">{icon}</div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold">
-                <span>{toast.title}</span>
-                {toast.tone === 'postgresql' && (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                )}
+              <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                {t.title}
               </div>
-              {toast.description && (
-                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                  {toast.description}
-                </p>
+              {t.description && (
+                <div className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                  {t.description}
+                </div>
               )}
             </div>
             <button
               type="button"
-              onClick={() => onDismiss(toast.id)}
-              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              onClick={() => dismissToast(t.id)}
+              className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               aria-label="Dismiss notification"
             >
               <X className="h-3.5 w-3.5" />

@@ -1,10 +1,22 @@
-export type WorkspaceId =
-  | 'executive'
-  | 'cleaning'
-  | 'blocks'
-  | 'ml'
-  | 'cashflow'
-  | 'sync';
+export type WorkspaceId = 'executive' | 'blocks' | 'ml' | 'cashflow' | 'data';
+
+export type ConfidenceBand = 'P10' | 'P50' | 'P90';
+
+export interface EstateHeadlines {
+  plantedBlocks: number;
+  unplantedBlocks: number;
+  mappedBlocks: number;
+  plantedAreaHa: number;
+  p10Tonnes: number;
+  p50Tonnes: number;
+  p90Tonnes: number;
+  activeBandTonnes: number;
+  farmMeanTHa: number;
+  next7DayMarketableTonnes: number;
+  highRiskBlocksCount: number;
+  weighedBlocksCount: number;
+  overrideBlocksCount: number;
+}
 
 export type ViewMode = 'executive' | 'technical';
 export type RoleFocus = 'all' | 'manager' | 'agronomist' | 'finance';
@@ -21,6 +33,19 @@ export type PresetKey =
   | 'conservative'
   | 'export'
   | 'custom';
+
+export type StressPresetKey =
+  | 'baseline'
+  | 'optimal'
+  | 'elnino'
+  | 'crash';
+
+export interface StressControls {
+  yieldShockPct: number;      // -40 to +25
+  pestLossPct: number;        // 0 to 25 (extra post-harvest/pest loss %)
+  laborCostMultPct: number;   // 75 to 150 (100 = baseline)
+  inputInflationPct: number;  // -15 to +40 (0 = baseline)
+}
 
 export interface FarmBlock {
   id: string;
@@ -51,8 +76,28 @@ export interface FarmBlock {
 export interface BlockOverride {
   actualHarvestKg?: number;
   simulatePlanting?: boolean;
+  survivalPct?: number;
+  mktFruits?: number;
+  pestScore?: number; // 0-100
+  statusOverride?: 'planted' | 'idle';
   notes?: string;
   loggedAt?: string;
+}
+
+export interface EnrichedBlock extends FarmBlock {
+  effectiveStatus: 'planted' | 'idle' | 'simulated';
+  effectiveSurvivalPct: number;
+  effectiveMktFruits: number;
+  effectiveHarvestKg: number;
+  yieldKgPerHa: number;
+  targetYieldKgPerHa: number;
+  yieldGapPct: number;
+  estimatedDat: number;
+  growthStage: 'Unplanted' | 'Establishment' | 'Vegetative' | 'Flowering' | 'Fruit Set' | 'Harvest-Ready';
+  pestRiskScore: number;
+  pestRiskLevel: 'Low' | 'Moderate' | 'High';
+  hasOverride: boolean;
+  hasActualHarvest: boolean;
 }
 
 export interface ZoneMetrics {
@@ -67,7 +112,11 @@ export interface ZoneMetrics {
   avgMktFruits: number;
   avgSfvCm3: number;
   avgYriPct: number;
+  avgDat: number;
+  avgPestRisk: number;
   activeHarvestTonnes: number;
+  targetHarvestTonnes: number;
+  yieldPerHaTonnes: number;
   idlePotentialTonnes: number;
   grossRevenueUsd: number;
   status: 'benchmark' | 'healthy' | 'watch' | 'action';
@@ -108,6 +157,17 @@ export interface FinancialPreset {
   params: FinancialParameters;
 }
 
+export interface StressPresetDefinition {
+  key: StressPresetKey;
+  label: string;
+  shortLabel: string;
+  description: string;
+  priceGradeA: number;
+  priceGradeB: number;
+  paymentTerms: PaymentTerms;
+  stress: StressControls;
+}
+
 export interface CashflowMonthRow {
   month: string;
   monthLabel: string;
@@ -121,6 +181,8 @@ export interface CashflowMonthRow {
   salableHarvestTonnes: number;
   accruedRevenueUsd: number;
   cashInflowUsd: number;
+  ledgerInflowUsd: number;
+  ledgerOutflowUsd: number;
   accountsReceivableUsd: number;
   totalOutflowUsd: number;
   netCashflowUsd: number;
@@ -200,13 +262,27 @@ export interface CashflowResult {
     netProfitPerHaUsd: number;
     netMarginPct: number;
     roiOnCostPct: number;
+    cashRunwayMonths: number;
     soilSavingsUsd: number;
     soilAvoidedTonnes: number;
     soilAvoidedPct: number;
     idleAddedTonnes: number;
     idleAddedRevenueUsd: number;
     actualLoggedBlocks: number;
+    ledgerNetUsd: number;
   };
+}
+
+export interface ScenarioComparisonRow {
+  key: StressPresetKey;
+  label: string;
+  revenueUsd: number;
+  totalOpexUsd: number;
+  netProfitUsd: number;
+  breakEvenMonth: string;
+  roiPct: number;
+  cashRunwayMonths: number;
+  minTreasuryUsd: number;
 }
 
 export interface EtlAnomalyRule {
@@ -231,6 +307,7 @@ export interface CellRepairExample {
   rawValue: string;
   cleanedValue: string;
   whyItMatters: string;
+  status?: 'Resolved' | 'Warning' | 'Critical';
 }
 
 export interface StageFunnelStep {
@@ -240,6 +317,22 @@ export interface StageFunnelStep {
   blocks: number;
   pctOfFarm: number;
   plainNote: string;
+}
+
+export interface ProductionModelArtifact {
+  id: string;
+  artifactName: string;
+  category: 'A' | 'B';
+  family: 'Extra Trees' | 'Random Forest';
+  horizon: string;
+  target: string;
+  cvR2: number;
+  cvRmse: number;
+  cvMae: number;
+  unit: string;
+  trainSamples: number;
+  cvFolds: number;
+  status: 'Production' | 'Early-Warning';
 }
 
 export interface CvMetricRow {
@@ -263,6 +356,16 @@ export interface FeatureImportanceItem {
   catBPct: number;
 }
 
+export interface GrowthCurvePoint {
+  dat: number;
+  stageLabel: string;
+  standardHeightCm: number;
+  observedCatACm: number;
+  observedCatBCm: number;
+  standardCumYieldPct: number;
+  projectedCumYieldPct: number;
+}
+
 export interface SoilEvidenceItem {
   param: string;
   a1: string;
@@ -271,6 +374,17 @@ export interface SoilEvidenceItem {
   status: 'excess' | 'optimal' | 'priority';
   action: string;
   saving: string;
+}
+
+export interface SoilLabMetricBar {
+  metric: string;
+  unit: string;
+  fieldA1: number;
+  fieldA2: number;
+  optMin: number;
+  optMax: number;
+  status: 'excess' | 'optimal' | 'watch';
+  recommendation: string;
 }
 
 export interface ProjectPhase {
@@ -321,3 +435,67 @@ export interface ToastMessage {
   tone: 'postgresql' | 'local' | 'error' | 'info';
 }
 
+export interface TelemetrySnapshot {
+  soilMoisturePct: number;
+  ambientTempC: number;
+  vpdKpa: number;
+  pestTrapIndex: number;
+  dripPressureBar: number;
+  activeIrrigationZones: number[];
+  lastUpdated: string;
+  tickCount: number;
+}
+
+export interface LiveFieldEvent {
+  id: string;
+  timestamp: string;
+  zone: number | null;
+  blockId: string | null;
+  category: 'sensor' | 'qaqc' | 'weather' | 'harvest' | 'override' | 'sync';
+  severity: 'nominal' | 'watch' | 'critical';
+  message: string;
+}
+
+export interface WeatherDayForecast {
+  date: string;
+  dayLabel: string;
+  tempMaxC: number;
+  tempMinC: number;
+  precipMm: number;
+  humidityPct: number;
+  et0Mm: number;
+  windKmh: number;
+  riskScore: number; // 0-100
+  riskLevel: 'Low' | 'Moderate' | 'High';
+  riskReason: string;
+}
+
+export interface WeatherFeedState {
+  locationName: string;
+  latitude: number;
+  longitude: number;
+  source: 'open-meteo' | 'seasonal-fallback';
+  loading: boolean;
+  lastFetched: string;
+  current: {
+    tempC: number;
+    humidityPct: number;
+    precipMm: number;
+    windKmh: number;
+    et0Mm: number;
+    harvestRiskScore: number;
+    harvestRiskLevel: 'Low' | 'Moderate' | 'High';
+    fungalAlert: string;
+    harvestWindowStatus: string;
+  };
+  daily: WeatherDayForecast[];
+}
+
+export interface CopilotChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  mode?: 'gemini-live' | 'analytical-fallback';
+  notice?: string;
+}

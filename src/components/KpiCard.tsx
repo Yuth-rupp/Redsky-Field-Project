@@ -1,88 +1,75 @@
 import React from 'react';
-import type { HelpGuideContent, ViewMode } from '../data/farmTypes';
-import { HelpPopover } from './HelpPopover';
 
 interface KpiCardProps {
-  title: string;
+  label: string;
   value: string;
-  sublabel: string;
-  secondaryLine?: string;
-  statusText?: string;
-  statusTone?: 'emerald' | 'amber' | 'rose' | 'teal' | 'slate';
-  highlighted?: boolean;
-  dimmed?: boolean;
-  guide: HelpGuideContent;
-  viewMode: ViewMode;
-  technicalNote?: string;
+  statusLabel: string;
+  contextLine: string;
+  tone?: 'neutral' | 'emerald' | 'crimson' | 'rose' | 'amber' | 'sky';
+  icon?: React.ReactNode;
+  onClick?: () => void;
 }
 
-const TONE_MAP = {
-  emerald: 'text-emerald-700 dark:text-emerald-400',
-  amber: 'text-amber-700 dark:text-amber-400',
-  rose: 'text-rose-700 dark:text-rose-400',
-  teal: 'text-teal-700 dark:text-teal-400',
-  slate: 'text-slate-600 dark:text-slate-400',
-};
-
 export const KpiCard: React.FC<KpiCardProps> = ({
-  title,
+  label,
   value,
-  sublabel,
-  secondaryLine,
-  statusText,
-  statusTone = 'emerald',
-  highlighted = false,
-  dimmed = false,
-  guide,
-  viewMode,
-  technicalNote,
+  statusLabel,
+  contextLine,
+  tone = 'neutral',
+  icon,
+  onClick,
 }) => {
+  const pillClass =
+    tone === 'emerald'
+      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+      : tone === 'crimson' || tone === 'rose'
+      ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+      : tone === 'amber'
+      ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+      : tone === 'sky'
+      ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+
+  const Comp = onClick ? 'button' : 'div';
+
   return (
-    <div
-      className={`rounded-xl border bg-white p-5 transition-all duration-150 dark:bg-slate-900 ${
-        highlighted
-          ? 'border-[#0F3D2E] ring-2 ring-[#0F3D2E]/15 dark:border-emerald-500 dark:ring-emerald-500/20'
-          : 'border-slate-200 dark:border-slate-800'
-      } ${dimmed ? 'opacity-60' : 'opacity-100'}`}
+    <Comp
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={`flex w-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors dark:border-slate-800 dark:bg-[#111827] dark:shadow-none ${
+        onClick
+          ? 'cursor-pointer hover:border-slate-300 dark:hover:border-slate-700'
+          : ''
+      }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-          {title}
+      {/* Row 1: Muted label + subtle icon */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          {label}
         </span>
-        <HelpPopover guide={guide} viewMode={viewMode} />
+        {icon && (
+          <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">
+            {icon}
+          </span>
+        )}
       </div>
 
-      <div className="mt-2 font-mono text-2xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-white">
+      {/* Row 2: Crisp primary formatted number in sans + tabular-nums (NEVER rainbow) */}
+      <div className="mt-2.5 text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
         {value}
       </div>
 
-      <div className="mt-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
-        {sublabel}
+      {/* Row 3: Soft semantic status pill + concise muted context line */}
+      <div className="mt-3 flex items-center gap-2 text-[11px]">
+        <span
+          className={`inline-flex shrink-0 items-center rounded-md px-2 py-0.5 font-semibold tabular-nums whitespace-nowrap ${pillClass}`}
+        >
+          {statusLabel}
+        </span>
+        <span className="truncate text-slate-500 dark:text-slate-400">
+          {contextLine}
+        </span>
       </div>
-
-      {(secondaryLine || statusText) && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-slate-100 pt-2.5 text-xs dark:border-slate-800">
-          {statusText && (
-            <span className={`font-semibold ${TONE_MAP[statusTone]}`}>{statusText}</span>
-          )}
-          {statusText && secondaryLine && (
-            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-              ·
-            </span>
-          )}
-          {secondaryLine && (
-            <span className="text-slate-500 dark:text-slate-400 tabular-nums">
-              {secondaryLine}
-            </span>
-          )}
-        </div>
-      )}
-
-      {viewMode === 'technical' && technicalNote && (
-        <div className="mt-2 rounded-md bg-slate-50 px-2.5 py-1.5 font-mono text-[11px] text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
-          {technicalNote}
-        </div>
-      )}
-    </div>
+    </Comp>
   );
 };
