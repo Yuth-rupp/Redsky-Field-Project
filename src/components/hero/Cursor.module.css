@@ -1,0 +1,20 @@
+.cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  border-radius: 50%;
+  background: var(--cursor-fill);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0;
+  transition: opacity 200ms linear;
+  will-change: transform, opacity;
+  transform: translate3d(-9999px, -9999px, 0) translate(-50%, -50%);
+}
+
+.visible {
+  opacity: 1;
+}

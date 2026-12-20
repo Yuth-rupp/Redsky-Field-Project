@@ -1,0 +1,45 @@
+{
+  "name": "red-sky-86-agronomic-treasury",
+  "private": true,
+  "version": "5.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "build": "vite build",
+    "lint": "tsc --noEmit",
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
+    "start": "tsx server.ts",
+    "test": "vitest run",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\"",
+    "generate:truth": "node scripts/generate-truth.mjs",
+    "generate:models": "node scripts/generate-model-artifacts.mjs",
+    "check:metrics": "node scripts/check-no-hardcoded-metrics.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.11.1",
+    "@types/express": "^5.0.6",
+    "@types/leaflet": "^1.9.23",
+    "exceljs": "^4.4.0",
+    "express": "^5.3.0",
+    "gsap": "^3.15.1",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^0.511.0",
+    "prettier": "^3.10.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "recharts": "^2.15.3",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.2",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

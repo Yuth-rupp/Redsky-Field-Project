@@ -1,0 +1,8 @@
+{
+  "name": "Red Sky 86 F1 — Agronomic AI & Treasury Platform",
+  "description": "Executive agronomic intelligence, automated ETL audit, forecast reconciliation, ML yield simulator, and treasury cashflow platform for Damnak Troyoeung (86.73 ha planted across 98 of 113 mapped blocks).",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

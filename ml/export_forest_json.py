@@ -1,0 +1,93 @@
+"""
+Exports the fitted scikit-learn ExtraTreesRegressor from ml/out/et_nodate_model.joblib
+into the compact JSON schema consumed by src/lib/forest.ts (public/artifacts/forest_model.json).
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA_CSV = ROOT / "data" / "processed" / "block_predictions.csv"
+IN_DIR = ROOT / "ml" / "out"
+OUT_PATH = ROOT / "public" / "artifacts" / "forest_model.json"
+
+
+def _export_tree(tree, node_id: int = 0) -> dict:
+    left = int(tree.children_left[node_id])
+    right = int(tree.children_right[node_id])
+    if left == right:
+        return {
+            "t": "leaf",
+            "v": round(float(tree.value[node_id][0][0]), 4),
+            "n": int(tree.n_node_samples[node_id]),
+        }
+    return {
+        "t": "split",
+        "f": int(tree.feature[node_id]),
+        "thr": round(float(tree.threshold[node_id]), 4),
+        "l": _export_tree(tree, left),
+        "r": _export_tree(tree, right),
+    }
+
+
+def main() -> None:
+    summary = json.loads((IN_DIR / "train_summary.json").read_text(encoding="utf-8"))
+    pipe = joblib.load(IN_DIR / "et_nodate_model.joblib")
+    model = pipe.named_steps["model"]
+
+    raw = pd.read_csv(DATA_CSV)
+    obs = raw[raw["mkt_fruits_per_plant"].notna()].copy()
+
+    feature_stats = []
+    for col, label, unit in summary["features"]:
+        vals = obs[col].dropna().astype(float).to_numpy()
+        feature_stats.append(
+            {
+                "name": col,
+                "label": label,
+                "unit": unit,
+                "min": round(float(np.min(vals)), 3),
+                "p05": round(float(np.quantile(vals, 0.05)), 3),
+                "median": round(float(np.median(vals)), 3),
+                "p95": round(float(np.quantile(vals, 0.95)), 3),
+                "max": round(float(np.max(vals)), 3),
+                "non_null_n": int(len(vals)),
+            }
+        )
+
+    artifact = {
+        "schema_version": "1.0.0",
+        "model_id": "dnty_mkt_fruits_et_nodate_sklearn_v1",
+        "model_name": "DNTY Agronomic ExtraTrees (scikit-learn Export)",
+        "target": "mkt_fruits_per_plant",
+        "target_unit": "fruits/plant",
+        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "data_hash": summary["data_hash"],
+        "source_file": "data/processed/block_predictions.csv",
+        "trainer": "ml/train_models.py + ml/export_forest_json.py (scikit-learn ExtraTreesRegressor)",
+        "n_samples": summary["n_samples"],
+        "zones_covered": summary["zones_covered"],
+        "zones_unobserved": summary["zones_unobserved"],
+        "features": [c for c, _, _ in summary["features"]],
+        "feature_stats": feature_stats,
+        "conformal_residuals": {
+            **summary["conformal_residuals"],
+            "nominal_coverage_pct": 80.0,
+            "method": "Leave-One-Zone-Out (LOZO) signed residual empirical quantiles",
+        },
+        "trees": [_export_tree(est.tree_) for est in model.estimators_],
+    }
+
+    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUT_PATH.write_text(json.dumps(artifact), encoding="utf-8")
+    print(f"Exported {len(artifact['trees'])} trees -> {OUT_PATH}")
+
+
+if __name__ == "__main__":
+    main()

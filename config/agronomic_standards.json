@@ -1,0 +1,94 @@
+{
+  "farm_name": "Red Sky 86 F1 Commercial Chili Farm",
+  "variety": "Red Sky 86 F1 (Golden Coin Seeds)",
+  "total_farm_ha": 100.0,
+  "densities_plants_per_ha": {
+    "Double Row": 48000.0,
+    "Single Row": 36000.0
+  },
+  "guide_fruit_specs": {
+    "length_cm_min": 6.5,
+    "length_cm_max": 7.8,
+    "length_cm_mid": 7.15,
+    "diameter_cm_min": 1.1,
+    "diameter_cm_max": 1.2,
+    "diameter_cm_mid": 1.15,
+    "yield_kg_per_plant_low": 1.50,
+    "yield_kg_per_plant_mid": 1.55,
+    "yield_kg_per_plant_high": 1.60
+  },
+  "harvest_pick_dats": [75, 90, 105, 120, 135],
+  "harvest_curves": {
+    "Equal 5-Pick (20% x 5)": [0.20, 0.20, 0.20, 0.20, 0.20],
+    "Bell-Curve Commercial (15/25/25/20/15%)": [0.15, 0.25, 0.25, 0.20, 0.15]
+  },
+  "fertilizer_schedule_per_1000m2": [
+    {"dat": -7, "item": "lime_guide_kg", "qty": 110.0, "stage": "Soil Prep (-7 DAT)"},
+    {"dat": 0,  "item": "manure_m3", "qty": 2.5, "stage": "Basal Tillage (0 DAT)"},
+    {"dat": 0,  "item": "super_p_guide_kg", "qty": 40.0, "stage": "Basal Tillage (0 DAT)"},
+    {"dat": 0,  "item": "npk_kg", "qty": 14.0, "stage": "Basal Tillage (0 DAT)"},
+    {"dat": 0,  "item": "kcl_kg", "qty": 12.0, "stage": "Basal Tillage (0 DAT)"},
+    {"dat": 7,  "item": "dap_kg", "qty": 1.0, "stage": "Establishment Drench (7 DAT)"},
+    {"dat": 10, "item": "urea_kg", "qty": 1.5, "stage": "Vegetative Side-Dress 1 (10 DAT)"},
+    {"dat": 10, "item": "npk_kg", "qty": 4.0, "stage": "Vegetative Side-Dress 1 (10 DAT)"},
+    {"dat": 10, "item": "dap_kg", "qty": 3.0, "stage": "Vegetative Side-Dress 1 (10 DAT)"},
+    {"dat": 20, "item": "urea_kg", "qty": 1.5, "stage": "Vegetative Side-Dress 2 (20 DAT)"},
+    {"dat": 20, "item": "npk_kg", "qty": 4.0, "stage": "Vegetative Side-Dress 2 (20 DAT)"},
+    {"dat": 20, "item": "dap_kg", "qty": 3.0, "stage": "Vegetative Side-Dress 2 (20 DAT)"},
+    {"dat": 30, "item": "urea_kg", "qty": 1.5, "stage": "Vegetative Side-Dress 3 (30 DAT)"},
+    {"dat": 30, "item": "npk_kg", "qty": 4.0, "stage": "Vegetative Side-Dress 3 (30 DAT)"},
+    {"dat": 30, "item": "dap_kg", "qty": 3.0, "stage": "Vegetative Side-Dress 3 (30 DAT)"},
+    {"dat": 40, "item": "urea_kg", "qty": 4.0, "stage": "Flowering/Fruit-Set (40 DAT)"},
+    {"dat": 40, "item": "npk_kg", "qty": 6.0, "stage": "Flowering/Fruit-Set (40 DAT)"},
+    {"dat": 40, "item": "kcl_kg", "qty": 5.0, "stage": "Flowering/Fruit-Set (40 DAT)"},
+    {"dat": 50, "item": "urea_kg", "qty": 4.0, "stage": "Fruit Development (50 DAT)"},
+    {"dat": 50, "item": "npk_kg", "qty": 6.0, "stage": "Fruit Development (50 DAT)"},
+    {"dat": 50, "item": "kcl_kg", "qty": 5.0, "stage": "Fruit Development (50 DAT)"},
+    {"dat": 60, "item": "urea_kg", "qty": 4.0, "stage": "Fruit Set Peak (60 DAT)"},
+    {"dat": 60, "item": "npk_kg", "qty": 6.0, "stage": "Fruit Set Peak (60 DAT)"},
+    {"dat": 60, "item": "kcl_kg", "qty": 5.0, "stage": "Fruit Set Peak (60 DAT)"},
+    {"dat": 70, "item": "urea_kg", "qty": 4.0, "stage": "Pre-Harvest Fill (70 DAT)"},
+    {"dat": 70, "item": "npk_kg", "qty": 6.0, "stage": "Pre-Harvest Fill (70 DAT)"},
+    {"dat": 70, "item": "kcl_kg", "qty": 5.0, "stage": "Pre-Harvest Fill (70 DAT)"},
+    {"dat": 80, "item": "urea_kg", "qty": 3.0, "stage": "Harvest Flush Maintenance (80 DAT)"},
+    {"dat": 80, "item": "npk_kg", "qty": 5.0, "stage": "Harvest Flush Maintenance (80 DAT)"},
+    {"dat": 80, "item": "kcl_kg", "qty": 4.0, "stage": "Harvest Flush Maintenance (80 DAT)"},
+    {"dat": 90, "item": "urea_kg", "qty": 3.0, "stage": "Late Flush Maintenance (90 DAT)"},
+    {"dat": 90, "item": "npk_kg", "qty": 5.0, "stage": "Late Flush Maintenance (90 DAT)"},
+    {"dat": 90, "item": "kcl_kg", "qty": 4.0, "stage": "Late Flush Maintenance (90 DAT)"}
+  ],
+  "soil_evidence": [
+    {
+      "param": "Soil pH (H2O 1:5)",
+      "a1": "7.16 (Neutral-Alkaline)",
+      "a2": "7.11 (Neutral-Alkaline)",
+      "target": "5.5 – 6.5 (Slightly Acidic)",
+      "action": "Eliminate basal Lime (100–120 kg / 1,000 m2); avoid raising pH further & locking out micronutrients",
+      "saving": "95.4 tonnes Lime avoided"
+    },
+    {
+      "param": "Available Phosphorus (Bray-II)",
+      "a1": "155.0 ppm (Very High)",
+      "a2": "173.0 ppm (Very High)",
+      "target": "25 – 50 ppm sufficiency",
+      "action": "Eliminate basal Super Phosphate (40 kg / 1,000 m2); retain starter DAP + NPK maintenance only",
+      "saving": "34.7 tonnes Super-P avoided"
+    },
+    {
+      "param": "Organic Matter & C:N Ratio",
+      "a1": "2.92% OM (C:N 10.0)",
+      "a2": "3.20% OM (C:N 10.0)",
+      "target": "2.5 – 4.0% OM",
+      "action": "Maintain 2.5 m3 / 1,000 m2 basal manure for moisture buffering in silty-clay loam structure",
+      "saving": "2,168 m3 Manure retained"
+    },
+    {
+      "param": "Exchangeable Ca / Mg / K & CEC",
+      "a1": "CEC 18.4; Ca 8.50; K 0.77 meq",
+      "a2": "CEC 18.5; Ca 8.89; K 1.98 meq",
+      "action": "Keep full KCl potash fruiting schedule + 5-day foliar Ca(NO3)2 sprays at 75–80+ DAT against tip rot",
+      "target": "CEC > 15; Balanced K/Ca",
+      "saving": "Protects Grade-A marketable ratio"
+    }
+  ]
+}

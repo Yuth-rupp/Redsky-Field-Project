@@ -1,0 +1,726 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-20T12:50:38.720Z",
+  "pipeline_git_sha": "standalone-local",
+  "data_hash": "b187b0ae0f586ca6",
+  "farm": {
+    "site_name": "Red Sky 86 F1 Commercial Chili Farm",
+    "site_code": "DNTY-UKMAC",
+    "variety": "Red Sky 86 F1 (Golden Coin Seeds)",
+    "location_label": "Damnak Troyoeung (DNTY-UKMAC), Pursat, Cambodia",
+    "lat": 12.185,
+    "lng": 104.342,
+    "mapped_blocks": 113,
+    "planted_blocks": 98,
+    "idle_blocks": 15,
+    "ha_per_block_exact": 0.884956,
+    "ha_per_block_fixture": 0.885,
+    "total_area_ha": 100,
+    "planted_area_ha": 86.73,
+    "idle_area_ha": 13.27,
+    "zones_count": 10,
+    "area_mismatch_note": "Derived from 98 planted blocks × (100/113 ha/block) = 86.73 ha. Supersedes the rounded 98 × 0.89 = 87.22 ha value used in legacy UI components."
+  },
+  "data_quality": {
+    "source_workbook": "QA_QC-Management_DNTY-UKMAC.xlsx",
+    "raw_rows_scanned": 129,
+    "raw_cells_scanned": 40590,
+    "anomalies_repaired": 1597,
+    "rules_count": 15,
+    "orphan_rows_quarantined": 4,
+    "duplicate_records": 0,
+    "post_clean_completeness_pct": 100,
+    "soil_avoided_tonnes": 130.1,
+    "soil_avoided_pct": 52.4,
+    "soil_savings_usd": 26538
+  },
+  "external_benchmarks": {
+    "model1_pod_weight": {
+      "r2": 0.97,
+      "sample_n": 899,
+      "rmse_g": 0.41,
+      "provenance": {
+        "external_benchmark": true,
+        "label": "External benchmark (not reproduced here)",
+        "source_note": "Prior WorldVeg trial metric reported in legacy app; raw training CSVs & script are not in this repository."
+      }
+    },
+    "model2_early_fruits": {
+      "r2": 0.69,
+      "sample_n": 66,
+      "train_mse": 0.046,
+      "holdout_mse": 0.51,
+      "provenance": {
+        "external_benchmark": true,
+        "label": "External benchmark (not reproduced here)",
+        "source_note": "Prior DNTY + NASA POWER 60-DAT fruit set metric; training script & NASA extracts are not in this repository."
+      }
+    },
+    "model3_tuned_extra_trees": {
+      "test_r2": 0.948,
+      "cv_r2": 0.9344,
+      "mae_kg_ha": 1110,
+      "baseline_mae_kg_ha": 6265,
+      "mae_reduction_pct": 82.3,
+      "rmse_kg_ha": 1688,
+      "within_15_pct": 50.3,
+      "within_1_5_t_ha_pct": 86.2,
+      "sample_n": 899,
+      "provenance": {
+        "external_benchmark": true,
+        "label": "External benchmark (not reproduced here)",
+        "source_note": "WorldVeg multi-genotype holdout benchmark reported in legacy docs; raw WorldVeg CSVs are missing from this repo."
+      }
+    }
+  },
+  "local_cv_metrics": [
+    {
+      "category": "Category_A",
+      "horizon": "H1 Early (0-45 DAT -> Mkt Fruits/Plant)",
+      "horizon_code": "H1",
+      "is_nowcast": false,
+      "algorithm": "ExtraTrees (+CV)",
+      "n_blocks": 37,
+      "cv_r2": 0.478,
+      "cv_mae": 4.58,
+      "cv_rmse": 5.72,
+      "unit": "fruits/plant"
+    },
+    {
+      "category": "Category_A",
+      "horizon": "H3 Mid-Season Decomposed (60 DAT -> 75 DAT Mkt Vol)",
+      "horizon_code": "H3",
+      "is_nowcast": true,
+      "algorithm": "Obs60 x ExtraTrees SFV",
+      "n_blocks": 22,
+      "cv_r2": 0.9,
+      "cv_mae": 3.36,
+      "cv_rmse": 4.08,
+      "unit": "cm3/plant"
+    },
+    {
+      "category": "Category_A",
+      "horizon": "H2 Early Decomposed (0-45 DAT -> 75 DAT Mkt Vol)",
+      "horizon_code": "H2",
+      "is_nowcast": false,
+      "algorithm": "H1 ExtraTrees x ET SFV",
+      "n_blocks": 22,
+      "cv_r2": 0.236,
+      "cv_mae": 9.38,
+      "cv_rmse": 11.29,
+      "unit": "cm3/plant"
+    },
+    {
+      "category": "Category_B",
+      "horizon": "H1 Early (0-45 DAT -> Mkt Fruits/Plant)",
+      "horizon_code": "H1",
+      "is_nowcast": false,
+      "algorithm": "RandomForest (+CV)",
+      "n_blocks": 30,
+      "cv_r2": 0.583,
+      "cv_mae": 2.15,
+      "cv_rmse": 3.28,
+      "unit": "fruits/plant"
+    },
+    {
+      "category": "Category_B",
+      "horizon": "H3 Mid-Season Decomposed (60 DAT -> 75 DAT Mkt Vol)",
+      "horizon_code": "H3",
+      "is_nowcast": true,
+      "algorithm": "Obs60 x RandomForest SFV",
+      "n_blocks": 23,
+      "cv_r2": 0.995,
+      "cv_mae": 0.41,
+      "cv_rmse": 0.62,
+      "unit": "cm3/plant"
+    },
+    {
+      "category": "Category_B",
+      "horizon": "H2 Early Decomposed (0-45 DAT -> 75 DAT Mkt Vol)",
+      "horizon_code": "H2",
+      "is_nowcast": false,
+      "algorithm": "H1 RandomForest x RF SFV",
+      "n_blocks": 23,
+      "cv_r2": 0.452,
+      "cv_mae": 4.52,
+      "cv_rmse": 6.64,
+      "unit": "cm3/plant"
+    }
+  ],
+  "feature_importance": [
+    {
+      "category": "Category_A",
+      "feature": "planting_doy",
+      "importance_pct": 26.58
+    },
+    {
+      "category": "Category_A",
+      "feature": "s1_leaf_good_pct",
+      "importance_pct": 13.78
+    },
+    {
+      "category": "Category_A",
+      "feature": "plants_flowering_pct",
+      "importance_pct": 12.03
+    },
+    {
+      "category": "Category_A",
+      "feature": "height_cv",
+      "importance_pct": 9.5
+    },
+    {
+      "category": "Category_A",
+      "feature": "s2_survival_pct",
+      "importance_pct": 7.09
+    },
+    {
+      "category": "Category_A",
+      "feature": "s1_healthy_pct",
+      "importance_pct": 6.85
+    },
+    {
+      "category": "Category_A",
+      "feature": "branches_mean",
+      "importance_pct": 5.45
+    },
+    {
+      "category": "Category_A",
+      "feature": "canopy_avg_cm_mean",
+      "importance_pct": 3.73
+    },
+    {
+      "category": "Category_A",
+      "feature": "height_cm_mean",
+      "importance_pct": 3.54
+    },
+    {
+      "category": "Category_A",
+      "feature": "s2_upright_pct",
+      "importance_pct": 2.86
+    },
+    {
+      "category": "Category_A",
+      "feature": "branches_cv",
+      "importance_pct": 2.27
+    },
+    {
+      "category": "Category_A",
+      "feature": "vigor_score_mean",
+      "importance_pct": 2.04
+    },
+    {
+      "category": "Category_A",
+      "feature": "flowers_per_plant_mean",
+      "importance_pct": 1.95
+    },
+    {
+      "category": "Category_A",
+      "feature": "vigor_cv",
+      "importance_pct": 1.49
+    },
+    {
+      "category": "Category_A",
+      "feature": "canopy_cv",
+      "importance_pct": 0.84
+    },
+    {
+      "category": "Category_B",
+      "feature": "planting_doy",
+      "importance_pct": 82.24
+    },
+    {
+      "category": "Category_B",
+      "feature": "height_cv",
+      "importance_pct": 4.74
+    },
+    {
+      "category": "Category_B",
+      "feature": "canopy_avg_cm_mean",
+      "importance_pct": 3.29
+    },
+    {
+      "category": "Category_B",
+      "feature": "height_cm_mean",
+      "importance_pct": 1.62
+    },
+    {
+      "category": "Category_B",
+      "feature": "flowers_per_plant_mean",
+      "importance_pct": 1.34
+    },
+    {
+      "category": "Category_B",
+      "feature": "s1_healthy_pct",
+      "importance_pct": 1.25
+    },
+    {
+      "category": "Category_B",
+      "feature": "vigor_score_mean",
+      "importance_pct": 1.19
+    },
+    {
+      "category": "Category_B",
+      "feature": "plants_flowering_pct",
+      "importance_pct": 1.12
+    },
+    {
+      "category": "Category_B",
+      "feature": "branches_mean",
+      "importance_pct": 1.09
+    },
+    {
+      "category": "Category_B",
+      "feature": "canopy_cv",
+      "importance_pct": 0.59
+    },
+    {
+      "category": "Category_B",
+      "feature": "branches_cv",
+      "importance_pct": 0.55
+    },
+    {
+      "category": "Category_B",
+      "feature": "s2_upright_pct",
+      "importance_pct": 0.36
+    },
+    {
+      "category": "Category_B",
+      "feature": "vigor_cv",
+      "importance_pct": 0.26
+    },
+    {
+      "category": "Category_B",
+      "feature": "s1_leaf_good_pct",
+      "importance_pct": 0.21
+    },
+    {
+      "category": "Category_B",
+      "feature": "s2_survival_pct",
+      "importance_pct": 0.16
+    }
+  ],
+  "cashflow_baseline_csv": {
+    "opening_cash_usd": 250000,
+    "revenue_usd": 1411043,
+    "total_outflow_usd": 581723,
+    "net_cashflow_usd": 829320,
+    "ending_cash_usd": 1079320,
+    "peak_working_capital_deficit_usd": -188443,
+    "trough_month": "2026-09",
+    "soil_savings_usd": 26538,
+    "gross_harvest_tonnes": 1805.3,
+    "salable_harvest_tonnes": 1733.1
+  },
+  "workbook": {
+    "base_sheets_count": 9,
+    "sheets_with_ledger_count": 10,
+    "python_exporter_legacy_sheets": 6,
+    "note": "Web Master .xlsx exporter writes 9 sheets (10 when custom Cash Ledger entries exist). Legacy Python exporter test checks 6 sheets."
+  },
+  "reconciliation": {
+    "local_method": {
+      "id": "local_decomposed_plant_volume",
+      "label": "Local Decomposed Plant-Volume Method (zone_summary.csv)",
+      "tonnes_base": 1805.3,
+      "tonnes_low": 1485,
+      "tonnes_high": 2143.1,
+      "mean_t_ha": 20.82,
+      "cat_a_tonnes": 1134.9,
+      "cat_b_tonnes": 670.5,
+      "density_plants_ha": 48000,
+      "provenance": {
+        "external_benchmark": false,
+        "label": "Reproduced from repo data",
+        "source_note": "Sum of tot_tonnes_base across Z01–Z10 in data/processed/zone_summary.csv and src/data/blocksRaw.ts."
+      }
+    },
+    "transfer_method": {
+      "id": "worldveg_transfer_regression",
+      "label": "WorldVeg Transfer Regression Prior (legacy scientificData.ts)",
+      "tonnes_p10": 303,
+      "tonnes_p50": 466,
+      "tonnes_p90": 681,
+      "mean_t_ha": 5.37,
+      "next_7d_marketable_tonnes": 21.8,
+      "high_risk_blocks": 68,
+      "provenance": {
+        "external_benchmark": true,
+        "label": "External benchmark (not reproduced here)",
+        "source_note": "Transferred prior from legacy UI constants; raw WorldVeg training CSVs are not in this repository."
+      }
+    },
+    "ratio_local_to_transfer": 3.87,
+    "sanity_band": {
+      "low_t_ha": 8,
+      "high_t_ha": 18,
+      "label": "8–18 t/ha provisional commercial fresh-chili band",
+      "citation_status": "needs source",
+      "note": "Placeholder sanity range pending cited Cambodia/Mekong commercial Red Sky 86 F1 trial or extension literature."
+    },
+    "reconciled": {
+      "method_rule": "Equal-weight (50/50) log-space geometric mean for P50; P10–P90 widened to cover the union of both methods until ≥30 Stage 8 weigh-ins arrive.",
+      "p50_tonnes": 917.2,
+      "p10_tonnes": 303,
+      "p90_tonnes": 2143.1,
+      "p50_mean_t_ha": 10.58,
+      "p10_mean_t_ha": 3.49,
+      "p90_mean_t_ha": 24.71,
+      "spread_factor": 7.07,
+      "local_weight": 0.5,
+      "transfer_weight": 0.5
+    },
+    "likely_causes": [
+      {
+        "factor": "Plant density & scaling multiplier",
+        "local_assumption": "48,000 plants/ha × 0.23–0.77 kg/plant (double-row commercial target)",
+        "transfer_assumption": "Direct t/ha regression transferred from WorldVeg multi-genotype plots (unknown density match)",
+        "impact_direction": "local_higher",
+        "estimated_share_note": "Major driver: effective plant stand vs research plot spacing changes t/ha linearly.",
+        "evidence_status": "verified_in_repo"
+      },
+      {
+        "factor": "Cumulative picks vs single-flush / stress-adjusted scale",
+        "local_assumption": "5 equal picks spanning 75–135 DAT across full harvest cycle",
+        "transfer_assumption": "Likely incorporates stress-adjusted or partial-cycle fruiting prior (~2.4–9.3 t/ha)",
+        "impact_direction": "transfer_lower",
+        "estimated_share_note": "Explains large portion of the gap; exact WorldVeg training script & CSVs are missing from repo.",
+        "evidence_status": "inferred_needs_source"
+      },
+      {
+        "factor": "Fruit mass & marketable fraction",
+        "local_assumption": "Single fruit cone volume (SFV ~1.42–1.69 cm³) scaled by YRI multiplier and 96% salable share",
+        "transfer_assumption": "Model 1 fresh pod weight × Model 2 60-DAT fruit set with conservative stress scaling",
+        "impact_direction": "local_higher",
+        "estimated_share_note": "SFV-to-fresh-mass conversion uses geometric approximation without local packhouse weigh-ins (0/98).",
+        "evidence_status": "verified_in_repo"
+      },
+      {
+        "factor": "Planted area definition mismatch",
+        "local_assumption": "98 × (100 / 113) = 86.73 ha (0.885 ha/block in blocksRaw.ts & zone_summary.csv)",
+        "transfer_assumption": "98 × 0.89 = 87.22 ha rounded block factor in legacy UI",
+        "impact_direction": "neutral",
+        "estimated_share_note": "Small ~0.57% area discrepancy (0.49 ha); fixed by deriving all totals from blocksRaw.ts.",
+        "evidence_status": "verified_in_repo"
+      },
+      {
+        "factor": "Zero local packhouse harvest calibration (0 / 98 weighed)",
+        "local_assumption": "Unverified pre-harvest engineering ceiling until Stage 8 scale weights arrive",
+        "transfer_assumption": "Unverified external transfer benchmark (WorldVeg raw CSVs not bundled)",
+        "impact_direction": "mixed",
+        "estimated_share_note": "Until ≥30 Stage 8 blocks are weighed, neither method can be declared ground truth alone.",
+        "evidence_status": "verified_in_repo"
+      }
+    ],
+    "cashflow_impact": {
+      "local_baseline_only": {
+        "band": "P50",
+        "harvest_tonnes": 1805.3,
+        "salable_tonnes": 1733.1,
+        "revenue_usd": 1411023,
+        "total_outflow_usd": 581720,
+        "net_cashflow_usd": 829303,
+        "ending_cash_usd": 1079303,
+        "roi_pct": 142.6,
+        "break_even_price_kg": 0.34
+      },
+      "transfer_prior_only": {
+        "band": "P50",
+        "harvest_tonnes": 466,
+        "salable_tonnes": 447.4,
+        "revenue_usd": 364226,
+        "total_outflow_usd": 434397,
+        "net_cashflow_usd": -70171,
+        "ending_cash_usd": 179829,
+        "roi_pct": -16.2,
+        "break_even_price_kg": 0.97
+      },
+      "reconciled_envelope": {
+        "P10": {
+          "band": "P10",
+          "harvest_tonnes": 303,
+          "salable_tonnes": 290.9,
+          "revenue_usd": 236825,
+          "total_outflow_usd": 416467,
+          "net_cashflow_usd": -179642,
+          "ending_cash_usd": 70358,
+          "roi_pct": -43.1,
+          "break_even_price_kg": 1.43
+        },
+        "P50": {
+          "band": "P50",
+          "harvest_tonnes": 917.2,
+          "salable_tonnes": 880.5,
+          "revenue_usd": 716884,
+          "total_outflow_usd": 484029,
+          "net_cashflow_usd": 232855,
+          "ending_cash_usd": 482855,
+          "roi_pct": 48.1,
+          "break_even_price_kg": 0.55
+        },
+        "P90": {
+          "band": "P90",
+          "harvest_tonnes": 2143.1,
+          "salable_tonnes": 2057.4,
+          "revenue_usd": 1675047,
+          "total_outflow_usd": 618878,
+          "net_cashflow_usd": 1056169,
+          "ending_cash_usd": 1306169,
+          "roi_pct": 170.7,
+          "break_even_price_kg": 0.3
+        }
+      }
+    }
+  },
+  "zones": [
+    {
+      "zone": 1,
+      "zone_code": "Z01",
+      "category": "A",
+      "planted_blocks": 14,
+      "idle_blocks": 4,
+      "area_ha": 12.39,
+      "idle_ha": 3.54,
+      "survival_pct": 77.9,
+      "mkt_fruits": 14.2,
+      "kg_per_plant_base": 0.404,
+      "local_base_tonnes": 187.8,
+      "local_cons_tonnes": 154.5,
+      "local_opt_tonnes": 223,
+      "local_mean_t_ha": 15.16,
+      "idle_potential_tonnes": 56.4,
+      "transfer_p10_t_ha": 2.9,
+      "transfer_p50_t_ha": 4.5,
+      "transfer_p90_t_ha": 6.7,
+      "transfer_p10_tonnes": 28.4,
+      "transfer_p50_tonnes": 44.1,
+      "transfer_p90_tonnes": 65.6,
+      "high_risk_blocks": 8,
+      "primary_hazard": "Soil acidity (pH 5.7) + flowering rain"
+    },
+    {
+      "zone": 2,
+      "zone_code": "Z02",
+      "category": "B",
+      "planted_blocks": 7,
+      "idle_blocks": 3,
+      "area_ha": 6.19,
+      "idle_ha": 2.65,
+      "survival_pct": 89.3,
+      "mkt_fruits": 16.2,
+      "kg_per_plant_base": 0.531,
+      "local_base_tonnes": 140.8,
+      "local_cons_tonnes": 115.9,
+      "local_opt_tonnes": 167.2,
+      "local_mean_t_ha": 22.74,
+      "idle_potential_tonnes": 60.5,
+      "transfer_p10_t_ha": 3.5,
+      "transfer_p50_t_ha": 5.4,
+      "transfer_p90_t_ha": 7.9,
+      "transfer_p10_tonnes": 31.2,
+      "transfer_p50_tonnes": 48.1,
+      "transfer_p90_tonnes": 70.3,
+      "high_risk_blocks": 6,
+      "primary_hazard": "Clay drainage watch (33% clay)"
+    },
+    {
+      "zone": 3,
+      "zone_code": "Z03",
+      "category": "A",
+      "planted_blocks": 11,
+      "idle_blocks": 1,
+      "area_ha": 9.73,
+      "idle_ha": 0.88,
+      "survival_pct": 90,
+      "mkt_fruits": 16.9,
+      "kg_per_plant_base": 0.483,
+      "local_base_tonnes": 202.5,
+      "local_cons_tonnes": 166.6,
+      "local_opt_tonnes": 240.4,
+      "local_mean_t_ha": 20.8,
+      "idle_potential_tonnes": 18.4,
+      "transfer_p10_t_ha": 3.3,
+      "transfer_p50_t_ha": 5.1,
+      "transfer_p90_t_ha": 7.5,
+      "transfer_p10_tonnes": 26.4,
+      "transfer_p50_tonnes": 40.9,
+      "transfer_p90_tonnes": 60.1,
+      "high_risk_blocks": 7,
+      "primary_hazard": "Warm nights (≥24.2°C) during flower set"
+    },
+    {
+      "zone": 4,
+      "zone_code": "Z04",
+      "category": "B",
+      "planted_blocks": 9,
+      "idle_blocks": 0,
+      "area_ha": 7.96,
+      "idle_ha": 0,
+      "survival_pct": 90,
+      "mkt_fruits": 16.9,
+      "kg_per_plant_base": 0.557,
+      "local_base_tonnes": 191.3,
+      "local_cons_tonnes": 157.4,
+      "local_opt_tonnes": 227.1,
+      "local_mean_t_ha": 24.02,
+      "idle_potential_tonnes": 0,
+      "transfer_p10_t_ha": 3.4,
+      "transfer_p50_t_ha": 5.2,
+      "transfer_p90_t_ha": 7.6,
+      "transfer_p10_tonnes": 30.3,
+      "transfer_p50_tonnes": 46.3,
+      "transfer_p90_tonnes": 67.6,
+      "high_risk_blocks": 6,
+      "primary_hazard": "Moderate flowering VPD stress"
+    },
+    {
+      "zone": 5,
+      "zone_code": "Z05",
+      "category": "A",
+      "planted_blocks": 8,
+      "idle_blocks": 4,
+      "area_ha": 7.08,
+      "idle_ha": 3.54,
+      "survival_pct": 88.1,
+      "mkt_fruits": 15,
+      "kg_per_plant_base": 0.425,
+      "local_base_tonnes": 126.9,
+      "local_cons_tonnes": 104.4,
+      "local_opt_tonnes": 150.6,
+      "local_mean_t_ha": 17.93,
+      "idle_potential_tonnes": 68.3,
+      "transfer_p10_t_ha": 3,
+      "transfer_p50_t_ha": 4.6,
+      "transfer_p90_t_ha": 6.8,
+      "transfer_p10_tonnes": 26.7,
+      "transfer_p50_tonnes": 40.9,
+      "transfer_p90_tonnes": 60.5,
+      "high_risk_blocks": 8,
+      "primary_hazard": "Heavy flowering rain + soil pH 5.7"
+    },
+    {
+      "zone": 6,
+      "zone_code": "Z06",
+      "category": "B",
+      "planted_blocks": 11,
+      "idle_blocks": 0,
+      "area_ha": 9.73,
+      "idle_ha": 0,
+      "survival_pct": 88.2,
+      "mkt_fruits": 16.3,
+      "kg_per_plant_base": 0.523,
+      "local_base_tonnes": 215.2,
+      "local_cons_tonnes": 177,
+      "local_opt_tonnes": 255.5,
+      "local_mean_t_ha": 22.11,
+      "idle_potential_tonnes": 0,
+      "transfer_p10_t_ha": 3.3,
+      "transfer_p50_t_ha": 5.1,
+      "transfer_p90_t_ha": 7.4,
+      "transfer_p10_tonnes": 26.4,
+      "transfer_p50_tonnes": 40.9,
+      "transfer_p90_tonnes": 59.3,
+      "high_risk_blocks": 6,
+      "primary_hazard": "Warm nights + elevated RH"
+    },
+    {
+      "zone": 7,
+      "zone_code": "Z07",
+      "category": "A",
+      "planted_blocks": 12,
+      "idle_blocks": 0,
+      "area_ha": 10.62,
+      "idle_ha": 0,
+      "survival_pct": 87.5,
+      "mkt_fruits": 21.9,
+      "kg_per_plant_base": 0.637,
+      "local_base_tonnes": 279.8,
+      "local_cons_tonnes": 230.1,
+      "local_opt_tonnes": 332.1,
+      "local_mean_t_ha": 26.35,
+      "idle_potential_tonnes": 0,
+      "transfer_p10_t_ha": 4.1,
+      "transfer_p50_t_ha": 6.3,
+      "transfer_p90_t_ha": 9.1,
+      "transfer_p10_tonnes": 36.5,
+      "transfer_p50_tonnes": 56.1,
+      "transfer_p90_tonnes": 81,
+      "high_risk_blocks": 5,
+      "primary_hazard": "Strong canopy vigor · watch drainage"
+    },
+    {
+      "zone": 8,
+      "zone_code": "Z08",
+      "category": "B",
+      "planted_blocks": 6,
+      "idle_blocks": 3,
+      "area_ha": 5.31,
+      "idle_ha": 2.65,
+      "survival_pct": 91.7,
+      "mkt_fruits": 7.5,
+      "kg_per_plant_base": 0.226,
+      "local_base_tonnes": 52.9,
+      "local_cons_tonnes": 43.5,
+      "local_opt_tonnes": 62.8,
+      "local_mean_t_ha": 9.96,
+      "idle_potential_tonnes": 27.2,
+      "transfer_p10_t_ha": 1.5,
+      "transfer_p50_t_ha": 2.4,
+      "transfer_p90_t_ha": 3.7,
+      "transfer_p10_tonnes": 10.7,
+      "transfer_p50_tonnes": 17.1,
+      "transfer_p90_tonnes": 26.3,
+      "high_risk_blocks": 8,
+      "primary_hazard": "Severe clay waterlogging (36% clay) + pH 5.7"
+    },
+    {
+      "zone": 9,
+      "zone_code": "Z09",
+      "category": "A",
+      "planted_blocks": 12,
+      "idle_blocks": 0,
+      "area_ha": 10.62,
+      "idle_ha": 0,
+      "survival_pct": 86.7,
+      "mkt_fruits": 27.2,
+      "kg_per_plant_base": 0.767,
+      "local_base_tonnes": 337.9,
+      "local_cons_tonnes": 277.9,
+      "local_opt_tonnes": 401.1,
+      "local_mean_t_ha": 31.82,
+      "idle_potential_tonnes": 0,
+      "transfer_p10_t_ha": 6.2,
+      "transfer_p50_t_ha": 9.3,
+      "transfer_p90_t_ha": 13.4,
+      "transfer_p10_tonnes": 66.2,
+      "transfer_p50_tonnes": 99.3,
+      "transfer_p90_tonnes": 143.1,
+      "high_risk_blocks": 5,
+      "primary_hazard": "Estate benchmark · optimal fruiting window"
+    },
+    {
+      "zone": 10,
+      "zone_code": "Z10",
+      "category": "B",
+      "planted_blocks": 8,
+      "idle_blocks": 0,
+      "area_ha": 7.08,
+      "idle_ha": 0,
+      "survival_pct": 90.6,
+      "mkt_fruits": 7.6,
+      "kg_per_plant_base": 0.228,
+      "local_base_tonnes": 70.2,
+      "local_cons_tonnes": 57.8,
+      "local_opt_tonnes": 83.4,
+      "local_mean_t_ha": 9.92,
+      "idle_potential_tonnes": 0,
+      "transfer_p10_t_ha": 2.1,
+      "transfer_p50_t_ha": 3.2,
+      "transfer_p90_t_ha": 4.8,
+      "transfer_p10_tonnes": 16.8,
+      "transfer_p50_tonnes": 25.6,
+      "transfer_p90_tonnes": 38.4,
+      "high_risk_blocks": 9,
+      "primary_hazard": "Warm nights (≥24.2°C) + low 60-DAT fruit set"
+    }
+  ]
+}

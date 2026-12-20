@@ -1,0 +1,7 @@
+Category,Model_Horizon,Algorithm,n_Blocks,CV_R2,CV_MAE,CV_RMSE,Unit
+Category_A,H1 Early (0-45 DAT -> Mkt Fruits/Plant),ExtraTrees (+CV),37,0.4779694027025422,4.5795443914439,5.719437788891375,fruits/plant
+Category_A,H3 Mid-Season Decomposed (60 DAT -> 75 DAT Mkt Vol),Obs60 x ExtraTrees SFV,22,0.900022968588475,3.355171020246027,4.081972651961236,cm3/plant
+Category_A,H2 Early Decomposed (0-45 DAT -> 75 DAT Mkt Vol),H1 ExtraTrees x ET SFV,22,0.23586669047342368,9.376087133758775,11.285077291179471,cm3/plant
+Category_B,H1 Early (0-45 DAT -> Mkt Fruits/Plant),RandomForest (+CV),30,0.5828230770403708,2.1465567046957665,3.2817801589595654,fruits/plant
+Category_B,H3 Mid-Season Decomposed (60 DAT -> 75 DAT Mkt Vol),Obs60 x RandomForest SFV,23,0.9951960664725129,0.4126894890512093,0.6216158011476737,cm3/plant
+Category_B,H2 Early Decomposed (0-45 DAT -> 75 DAT Mkt Vol),H1 RandomForest x RF SFV,23,0.4520714616084692,4.521750648239239,6.6387377218689005,cm3/plant

@@ -1,0 +1,246 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Instrument Sans", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-sky-brand: #3085D2;
+  --color-sky-brand-hover: #256DB0;
+  --color-sky-tint: #EFF6FF;
+  --color-hero-lime: #D0F24B;
+  --color-hero-ink: #17242B;
+  --color-redsky: #3085D2;
+  --color-redsky-dark: #256DB0;
+  --color-agronomy: #059669;
+  --color-watch: #D97706;
+  --color-alert: #E11D48;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+  }
+
+  html.platform-locked,
+  body.platform-locked {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle Hero Sky-Blue ambient top wash inside workspace */
+.ambient-sky-wash {
+  background: linear-gradient(
+    180deg,
+    rgba(200, 230, 255, 0.28) 0%,
+    rgba(239, 246, 255, 0.12) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.dark .ambient-sky-wash {
+  background: linear-gradient(
+    180deg,
+    rgba(48, 133, 210, 0.12) 0%,
+    rgba(48, 133, 210, 0.03) 50%,
+    rgba(11, 17, 32, 0) 100%
+  );
+}
+
+/* Smooth fade-translate entry when switching hero -> platform or tabs */
+@keyframes viewFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-view-enter {
+  animation: viewFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Precision range sliders — unified Hero Sky Blue */
+input[type="range"].ag-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  outline: none;
+  cursor: pointer;
+}
+
+.dark input[type="range"].ag-slider {
+  background: #1e293b;
+}
+
+input[type="range"].ag-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #3085D2;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(48, 133, 210, 0.22);
+  cursor: pointer;
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease;
+}
+
+.dark input[type="range"].ag-slider::-webkit-slider-thumb {
+  background: #38BDF8;
+  border-color: #0B1120;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+
+input[type="range"].ag-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+  background: #256DB0;
+}
+
+.dark input[type="range"].ag-slider::-webkit-slider-thumb:hover {
+  background: #7DD3FC;
+}
+
+input[type="range"].ag-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #3085D2;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.24);
+  cursor: pointer;
+}
+
+.dark input[type="range"].ag-slider::-moz-range-thumb {
+  background: #38BDF8;
+  border-color: #0B1120;
+}
+
+/* Leaflet map container polish */
+.leaflet-container {
+  font-family: var(--font-sans) !important;
+  z-index: 10;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 10px !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+
+  html.platform-locked,
+  body.platform-locked,
+  .platform-shell,
+  .platform-shell > div,
+  main {
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-brief-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+  }
+
+  .print-brief-sheet {
+    max-height: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .print-brief-sheet * {
+    color-scheme: light;
+  }
+
+  .dark .print-brief-sheet,
+  .dark .print-brief-sheet .print-brief-body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .dark .print-brief-sheet h2,
+  .dark .print-brief-sheet h3,
+  .dark .print-brief-sheet td,
+  .dark .print-brief-sheet strong {
+    color: #0f172a !important;
+  }
+
+  .dark .print-brief-sheet p,
+  .dark .print-brief-sheet th,
+  .dark .print-brief-sheet li {
+    color: #334155 !important;
+  }
+
+  .dark .print-brief-sheet .rounded-xl,
+  .dark .print-brief-sheet thead {
+    background: #f8fafc !important;
+    border-color: #e2e8f0 !important;
+  }
+
+  .print-brief-body {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .print-break-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

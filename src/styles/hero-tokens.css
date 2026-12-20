@@ -1,0 +1,56 @@
+:root {
+  /* Responsive proportional scale unit (Desktop 1440 x 900 baseline) */
+  --u: min(calc(100vw / 1440), calc(100svh / 760));
+
+  /* Sky-blue radial gradient stops */
+  --sky-0: #C8E6FF;
+  --sky-1: #A3CAE6;
+  --sky-2: #7EADCD;
+  --sky-3: #5799CF;
+  --sky-4: #3085D2;
+
+  /* Editorial Hero palette */
+  --hero-white: #FFFFFF;
+  --hero-lime: #D0F24B;
+  --hero-ink: #17242B;
+  --hero-black: #000000;
+
+  /* Glassmorphism & cursor surfaces */
+  --glass-fill: rgba(255, 255, 255, 0.06);
+  --glass-fill-strong: rgba(255, 255, 255, 0.15);
+  --glass-edge: rgba(255, 255, 255, 0.75);
+  --glass-edge-soft: rgba(255, 255, 255, 0.12);
+  --cursor-fill: rgba(255, 255, 255, 0.5);
+
+  /* Hero font families */
+  --font-hero-serif: "Instrument Serif", Georgia, serif;
+  --font-hero-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Hero typography tokens (Desktop) */
+  --display-serif-size: calc(184 * var(--u));
+  --display-sans-size: calc(170 * var(--u));
+  --body-size: calc(20 * var(--u));
+  --body-leading: calc(22 * var(--u));
+  --small-size: calc(18 * var(--u));
+  --nav-size: calc(14 * var(--u));
+  --cta-size: calc(18 * var(--u));
+
+  /* Hero spacing & easing */
+  --hero-gutter: calc(28 * var(--u));
+  --hero-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 1023px) {
+  :root {
+    /* Mobile 415 x 900 baseline */
+    --u: min(calc(100vw / 415), calc(100svh / 760));
+
+    --display-serif-size: calc(79.3 * var(--u));
+    --display-sans-size: calc(73.2 * var(--u));
+    --body-size: calc(16 * var(--u));
+    --body-leading: calc(20 * var(--u));
+    --small-size: calc(16 * var(--u));
+    --nav-size: calc(16 * var(--u));
+    --hero-gutter: calc(20 * var(--u));
+  }
+}

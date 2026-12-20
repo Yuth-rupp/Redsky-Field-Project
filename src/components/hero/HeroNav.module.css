@@ -1,0 +1,186 @@
+.nav {
+  position: absolute;
+  top: calc(28 * var(--u));
+  left: calc(28 * var(--u));
+  right: calc(28 * var(--u));
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  opacity: 0;
+}
+
+.wordmarkBtn {
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--hero-white);
+  transition: opacity 200ms var(--hero-ease);
+}
+
+.wordmarkBtn:hover {
+  opacity: 0.75;
+}
+
+.wordmarkSvg {
+  width: calc(106 * var(--u));
+  height: calc(30 * var(--u));
+  display: block;
+}
+
+.pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: calc(50 * var(--u));
+  padding: 0 calc(28 * var(--u));
+  gap: calc(31 * var(--u));
+  border-radius: 99px;
+  background: var(--glass-fill);
+  backdrop-filter: blur(12px);
+}
+
+.pill::before,
+.menuButton::before,
+.menuPopover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    100deg,
+    var(--glass-edge) 0%,
+    var(--glass-edge-soft) 22%,
+    var(--glass-edge-soft) 78%,
+    var(--glass-edge) 100%
+  );
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) border-box;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.navLink {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-family: var(--font-hero-sans);
+  font-weight: 500;
+  font-size: var(--nav-size);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--hero-white);
+  white-space: nowrap;
+  transition: opacity 200ms var(--hero-ease);
+}
+
+.navLink:hover {
+  opacity: 0.6;
+}
+
+.menuWrap {
+  position: relative;
+}
+
+.menuButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(50 * var(--u));
+  padding: 0 calc(24 * var(--u));
+  border: 0;
+  border-radius: 99px;
+  background: var(--glass-fill);
+  backdrop-filter: blur(12px);
+  font-family: var(--font-hero-sans);
+  font-weight: 500;
+  font-size: var(--nav-size);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--hero-white);
+  white-space: nowrap;
+  transition: background 200ms var(--hero-ease);
+}
+
+.menuButton:hover {
+  background: var(--glass-fill-strong);
+}
+
+.menuPopover {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  min-width: 224px;
+  padding: 10px;
+  border-radius: 20px;
+  background: rgba(23, 36, 43, 0.72);
+  backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 30;
+}
+
+.menuPopoverItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  padding: 10px 12px;
+  text-align: left;
+  font-family: var(--font-hero-sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--hero-white);
+  transition: background 180ms var(--hero-ease);
+}
+
+.menuPopoverItem:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.menuPopoverSub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.menuDivider {
+  height: 1px;
+  margin: 4px 8px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.menuPopoverAccent {
+  background: rgba(208, 242, 75, 0.16);
+  color: var(--hero-lime);
+}
+
+.menuPopoverAccent:hover {
+  background: rgba(208, 242, 75, 0.28);
+}
+
+@media (max-width: 1023px) {
+  .nav {
+    top: calc(47 * var(--u));
+    left: calc(20 * var(--u));
+    right: calc(20 * var(--u));
+  }
+
+  .pill {
+    display: none;
+  }
+
+  .menuButton {
+    height: calc(43 * var(--u));
+    padding: 0 calc(20 * var(--u));
+    background: var(--glass-fill-strong);
+    font-size: calc(16 * var(--u));
+  }
+}
