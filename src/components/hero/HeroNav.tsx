@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { WorkspaceId } from '../../data/farmTypes';
+import { useTruth } from '../../lib/useTruth';
 import styles from './HeroNav.module.css';
 
 export interface HeroNavigationTarget {
@@ -15,19 +16,23 @@ interface HeroNavProps {
   onReplayIntro: () => void;
 }
 
-const NAV_LINKS: { label: string; hint: string; target: HeroNavigationTarget }[] = [
-  { label: 'Command', hint: 'Overview', target: { workspace: 'executive' } },
-  { label: 'Blocks', hint: '113 Blocks', target: { workspace: 'blocks', subTab: 'explorer' } },
-  { label: 'ML Yield', hint: '3-Model Sim', target: { workspace: 'ml', subTab: 'simulator' } },
-  { label: 'Cashflow', hint: 'P10–P90', target: { workspace: 'cashflow', subTab: 'simulator' } },
-  { label: 'Pipeline', hint: 'QA/QC ETL', target: { workspace: 'data', subTab: 'pipeline' } },
-  { label: 'Map', hint: 'Spatial & Weather', target: { workspace: 'executive', subTab: 'spatial' } },
-  { label: 'Brief', hint: 'Print PDF', target: { workspace: 'executive', openBrief: true } },
-];
-
 export const HeroNav: React.FC<HeroNavProps> = ({ navRef, onNavigate, onReplayIntro }) => {
+  const { truth } = useTruth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement>(null);
+
+  const navLinks = useMemo<{ label: string; hint: string; target: HeroNavigationTarget }[]>(
+    () => [
+      { label: 'Command', hint: 'Overview', target: { workspace: 'executive' } },
+      { label: 'Blocks', hint: `${truth.farm.mapped_blocks} Blocks`, target: { workspace: 'blocks', subTab: 'explorer' } },
+      { label: 'ML Yield', hint: '3-Model Sim', target: { workspace: 'ml', subTab: 'simulator' } },
+      { label: 'Cashflow', hint: 'P10–P90', target: { workspace: 'cashflow', subTab: 'simulator' } },
+      { label: 'Pipeline', hint: 'QA/QC ETL', target: { workspace: 'data', subTab: 'pipeline' } },
+      { label: 'Map', hint: 'Spatial & Weather', target: { workspace: 'executive', subTab: 'spatial' } },
+      { label: 'Brief', hint: 'Print PDF', target: { workspace: 'executive', openBrief: true } },
+    ],
+    [truth.farm.mapped_blocks]
+  );
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -94,7 +99,7 @@ export const HeroNav: React.FC<HeroNavProps> = ({ navRef, onNavigate, onReplayIn
       </button>
 
       <nav className={styles.pill} aria-label="Platform shortcuts">
-        {NAV_LINKS.map((item) => (
+        {navLinks.map((item) => (
           <button
             key={item.label}
             type="button"
@@ -119,7 +124,7 @@ export const HeroNav: React.FC<HeroNavProps> = ({ navRef, onNavigate, onReplayIn
 
         {menuOpen && (
           <div className={styles.menuPopover} role="menu">
-            {NAV_LINKS.map((item) => (
+            {navLinks.map((item) => (
               <button
                 key={item.label}
                 type="button"

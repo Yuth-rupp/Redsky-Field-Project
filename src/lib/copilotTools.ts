@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { buildAssumptionRegister, DEFAULT_MONTE_CARLO_FX_KHR } from './monteCarlo';
 
 /**
  * Shared grounded tool definitions, Zod schemas, deterministic executors,
  * and structured JSON response format used identically by:
  * 1) Server-side Gemini Interactions API function calling (server.ts)
  * 2) Client-side deterministic tool fallback (when no live Gemini key / static host)
- * 3) 25-pair golden evaluation suite (src/lib/copilotEval.ts)
+ * 3) 25-pair golden evaluation suite (src/lib/copilotEval.ts & evals/copilot_golden.json)
  */
 
 export const COPILOT_TOOL_NAMES = [
@@ -17,6 +18,9 @@ export const COPILOT_TOOL_NAMES = [
   'get_stage8_status',
   'get_soil_and_weather',
   'get_data_trust_summary',
+  'get_assumption',
+  'list_alerts',
+  'compare_methods',
 ] as const;
 
 export type CopilotToolName = (typeof COPILOT_TOOL_NAMES)[number];
@@ -165,6 +169,50 @@ export const COPILOT_GEMINI_TOOLS = [
       required: [],
     },
   },
+  {
+    type: 'function' as const,
+    name: 'get_assumption',
+    description:
+      'Look up financial or agronomic assumptions from the assumption register (value, source, owner, confidence, needsSource flag). Omit name to list all entries.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: {
+          type: 'string',
+          description: 'Optional parameter keyword or ID (e.g. "price", "FX", "A-03", "cull").',
+        },
+      },
+      required: [],
+    },
+  },
+  {
+    type: 'function' as const,
+    name: 'list_alerts',
+    description:
+      'List active operational alerts across weather/fungal risk, high/moderate pest blocks, and elevated >2% QA/QC rules, optionally filtered by severity.',
+    parameters: {
+      type: 'object',
+      properties: {
+        severity: {
+          type: 'string',
+          enum: ['all', 'high', 'medium', 'low'],
+          description: 'Severity filter (defaults to "all").',
+        },
+      },
+      required: [],
+    },
+  },
+  {
+    type: 'function' as const,
+    name: 'compare_methods',
+    description:
+      'Compare Method A (local decomposed plant-volume forecast) against Method B (WorldVeg transfer prior), including the ratio, sanity band (8-18 t/ha, needs source), reconciled P10-P90, and data_hash.',
+    parameters: {
+      type: 'object',
+      properties: {},
+      required: [],
+    },
+  },
 ];
 
 export interface CopilotBlockRecord {
@@ -216,13 +264,20 @@ export interface CopilotTruthSlice {
     soil_savings_usd: number;
   };
   reconciliation: {
-    local_method: { tonnes_base: number; tonnes_low: number; tonnes_high: number };
+    local_method: { tonnes_base: number; tonnes_low: number; tonnes_high: number; mean_t_ha?: number };
     transfer_method: {
       tonnes_p10: number;
       tonnes_p50: number;
       tonnes_p90: number;
       mean_t_ha: number;
       provenance: { label: string };
+    };
+    sanity_band?: {
+      low_t_ha: number;
+      typical_t_ha: number;
+      high_t_ha: number;
+      label: string;
+      citation_status: string;
     };
     reconciled: { p10_tonnes: number; p50_tonnes: number; p90_tonnes: number; p50_mean_t_ha: number };
     ratio_local_to_transfer: number;
@@ -544,6 +599,137 @@ export function executeCopilotTool(
       };
     }
 
+    case 'get_assumption': {
+      const cf = ctx.cashflowTotals;
+      const register = buildAssumptionRegister({
+        plantedAreaHa: ctx.truth.farm.planted_area_ha,
+        basePriceUsdKg: cf?.blendedGrossPriceKg ?? ctx.sellingPriceGradeA ?? 0.85,
+        costPerHaUsd: cf ? cf.totalOutflowUsd / Math.max(1, ctx.truth.farm.planted_area_ha) : 3150,
+        cullRatePct: 4.0,
+        fxKhrPerUsd: DEFAULT_MONTE_CARLO_FX_KHR,
+        soilSavingsUsd: cf?.soilSavingsUsd ?? ctx.truth.data_quality.soil_savings_usd,
+        yieldSigma: 0.28,
+        priceSigma: 0.16,
+      });
+      const query = typeof safeArgs.name === 'string' ? safeArgs.name.trim().toLowerCase() : '';
+      const matched = query
+        ? register.filter(
+            (a) =>
+              a.id.toLowerCase().includes(query) ||
+              a.parameter.toLowerCase().includes(query) ||
+              a.category.toLowerCase().includes(query)
+          )
+        : register;
+      return {
+        name: 'get_assumption',
+        args: safeArgs,
+        result: {
+          found: matched.length > 0,
+          count: matched.length,
+          assumptions: matched.map((a) => ({
+            id: a.id,
+            parameter: a.parameter,
+            value: a.value,
+            source: a.needsSource ? 'needs source' : a.source,
+            needsSource: a.needsSource,
+            owner: a.owner,
+            date: a.date,
+            confidence: a.confidence,
+          })),
+          source: 'module:monteCarlo:assumptionRegister',
+        },
+      };
+    }
+
+    case 'list_alerts': {
+      const sevFilter =
+        typeof safeArgs.severity === 'string' ? safeArgs.severity.toLowerCase() : 'all';
+      const alerts: Array<{ severity: 'high' | 'medium' | 'low'; category: string; message: string }> = [];
+
+      if (ctx.weather?.harvestRiskLevel === 'High' || (ctx.weather?.harvestRiskScore ?? 0) >= 55) {
+        alerts.push({
+          severity: 'high',
+          category: 'weather',
+          message: `Harvest & fungal risk is ${ctx.weather?.harvestRiskLevel} (${ctx.weather?.harvestRiskScore}/100): ${ctx.weather?.fungalAlert ?? 'inspect canopy'}`,
+        });
+      } else if (ctx.weather?.harvestRiskLevel === 'Moderate') {
+        alerts.push({
+          severity: 'medium',
+          category: 'weather',
+          message: `Moderate weather harvest risk (${ctx.weather?.harvestRiskScore}/100): ${ctx.weather?.fungalAlert ?? 'routine check'}`,
+        });
+      }
+
+      for (const b of ctx.blocks ?? []) {
+        if (b.pestRiskLevel === 'High' || (b.pestRiskScore ?? 0) >= 55) {
+          alerts.push({
+            severity: 'high',
+            category: 'pest',
+            message: `Block ${b.id} (Zone ${b.zone}) high pest risk (${b.pestRiskScore ?? 'n/a'}/100).`,
+          });
+        } else if (b.pestRiskLevel === 'Moderate') {
+          alerts.push({
+            severity: 'medium',
+            category: 'pest',
+            message: `Block ${b.id} (Zone ${b.zone}) moderate pest risk (${b.pestRiskScore ?? 'n/a'}/100).`,
+          });
+        }
+      }
+
+      if ((ctx.dataTrust?.elevatedRulesCount ?? 0) > 0) {
+        alerts.push({
+          severity: 'medium',
+          category: 'qaqc',
+          message: `${ctx.dataTrust?.elevatedRulesCount} QA/QC rules exceed >2% threshold.`,
+        });
+      }
+
+      const filtered =
+        sevFilter === 'all' ? alerts : alerts.filter((a) => a.severity === sevFilter);
+
+      return {
+        name: 'list_alerts',
+        args: safeArgs,
+        result: {
+          severity_filter: sevFilter,
+          count: filtered.length,
+          alerts: filtered,
+          source: 'live:weather+blocks+dataTrust',
+        },
+      };
+    }
+
+    case 'compare_methods': {
+      const r = ctx.truth.reconciliation;
+      return {
+        name: 'compare_methods',
+        args: safeArgs,
+        result: {
+          data_hash: ctx.truth.data_hash,
+          method_a_local_tonnes_base: r.local_method.tonnes_base,
+          method_a_range_tonnes: [r.local_method.tonnes_low, r.local_method.tonnes_high],
+          method_a_mean_t_ha: r.local_method.mean_t_ha ?? null,
+          method_b_transfer_tonnes_p50: r.transfer_method.tonnes_p50,
+          method_b_range_tonnes: [r.transfer_method.tonnes_p10, r.transfer_method.tonnes_p90],
+          method_b_mean_t_ha: r.transfer_method.mean_t_ha,
+          method_b_provenance: r.transfer_method.provenance.label,
+          ratio_local_to_transfer: r.ratio_local_to_transfer,
+          sanity_band: r.sanity_band ?? {
+            low_t_ha: 8,
+            typical_t_ha: 13,
+            high_t_ha: 18,
+            label: '8–18 t/ha provisional commercial fresh-chili band',
+            citation_status: 'needs source',
+          },
+          reconciled_p10_tonnes: r.reconciled.p10_tonnes,
+          reconciled_p50_tonnes: r.reconciled.p50_tonnes,
+          reconciled_p90_tonnes: r.reconciled.p90_tonnes,
+          reconciled_p50_mean_t_ha: r.reconciled.p50_mean_t_ha,
+          source: 'artifact:truth.json',
+        },
+      };
+    }
+
     default:
       return {
         name: 'get_estate_truth',
@@ -639,6 +825,111 @@ export function runGroundedCopilotFallback(
       caveats: ['External WorldVeg metrics are labeled External benchmark (not reproduced here).'],
       tools_called: [],
       refused: true,
+    };
+  }
+
+  // Compare Methods / Forecast Reconciliation
+  if (
+    q.includes('compare method') ||
+    q.includes('method a') ||
+    q.includes('method b') ||
+    q.includes('reconcil') ||
+    q.includes('local method') ||
+    q.includes('transfer prior')
+  ) {
+    const cm = executeCopilotTool('compare_methods', {}, ctx);
+    const sb = cm.result.sanity_band as {
+      low_t_ha: number;
+      typical_t_ha: number;
+      high_t_ha: number;
+      citation_status: string;
+    };
+    return {
+      title: 'Forecast Reconciliation — Method A vs Method B',
+      summary: `Method A local decomposed yields **${cm.result.method_a_local_tonnes_base} t** vs Method B transfer prior **${cm.result.method_b_transfer_tonnes_p50} t** (**${cm.result.ratio_local_to_transfer}×** gap). Reconciled P50 is **${cm.result.reconciled_p50_tonnes} t** (P10–P90: **${cm.result.reconciled_p10_tonnes}–${cm.result.reconciled_p90_tonnes} t**, hash **${cm.result.data_hash}**).`,
+      bullets: [
+        `Method A range: ${(cm.result.method_a_range_tonnes as number[]).join('–')} t (reproduced from repo data).`,
+        `Method B range: ${(cm.result.method_b_range_tonnes as number[]).join('–')} t (*${cm.result.method_b_provenance}*).`,
+        `Provisional sanity band: **${sb.low_t_ha}–${sb.high_t_ha} t/ha** (typical ${sb.typical_t_ha} t/ha · ${sb.citation_status}).`,
+      ],
+      citations: ['tool:compare_methods', 'artifact:truth.json'],
+      caveats: [
+        String(cm.result.method_b_provenance),
+        `Sanity band citation status: ${sb.citation_status}.`,
+      ],
+      tools_called: ['compare_methods'],
+      refused: false,
+    };
+  }
+
+  // Assumption register lookup
+  if (q.includes('assumption') || q.includes('needs source') || q.includes('farm-gate price') || /\ba-0[1-9]\b/.test(q)) {
+    const keyword =
+      q.includes('price')
+        ? 'price'
+        : q.includes('fx') || q.includes('khr')
+        ? 'fx'
+        : q.includes('cull') || q.includes('spoil')
+        ? 'cull'
+        : q.includes('opex') || q.includes('cost')
+        ? 'opex'
+        : q.includes('sigma')
+        ? 'sigma'
+        : q.match(/\ba-0[1-9]\b/i)?.[0] ?? '';
+    const exec = executeCopilotTool('get_assumption', keyword ? { name: keyword } : {}, ctx);
+    const items = (exec.result.assumptions as Array<{
+      id: string;
+      parameter: string;
+      value: string;
+      source: string;
+      needsSource: boolean;
+      owner: string;
+      confidence: string;
+    }>) ?? [];
+    return {
+      title: `Assumption Register (${items.length} matched)`,
+      summary:
+        items.length > 0
+          ? items
+              .slice(0, 2)
+              .map((a) => `**${a.id} ${a.parameter}**: ${a.value} (${a.needsSource ? 'needs source' : a.source})`)
+              .join(' · ')
+          : 'No matching assumption entry was found in the register.',
+      bullets: items.slice(0, 6).map(
+        (a) =>
+          `${a.id} — **${a.parameter}**: ${a.value} · Source: **${a.source}** · Owner: ${a.owner} (${a.confidence})`
+      ),
+      citations: ['tool:get_assumption', 'artifact:truth.json'],
+      caveats: items.some((a) => a.needsSource)
+        ? ['One or more matched assumptions are flagged "needs source" pending contract or quote verification.']
+        : [],
+      tools_called: ['get_assumption'],
+      refused: false,
+    };
+  }
+
+  // Operational alerts listing
+  if (q.includes('alert') || q.includes('scouting priority') || q.includes('high severity')) {
+    const sev = q.includes('high')
+      ? 'high'
+      : q.includes('medium')
+      ? 'medium'
+      : q.includes('low')
+      ? 'low'
+      : 'all';
+    const exec = executeCopilotTool('list_alerts', { severity: sev }, ctx);
+    const alerts = (exec.result.alerts as Array<{ severity: string; category: string; message: string }>) ?? [];
+    return {
+      title: `Active Operational Alerts (${sev}, ${alerts.length})`,
+      summary:
+        alerts.length > 0
+          ? `${alerts.length} active alert(s) found for severity filter **${sev}** (hash ${ctx.truth.data_hash}).`
+          : `No active alerts match severity filter **${sev}**.`,
+      bullets: alerts.slice(0, 8).map((a) => `[${a.severity.toUpperCase()} · ${a.category}] ${a.message}`),
+      citations: ['tool:list_alerts', 'live:weather+blocks+dataTrust'],
+      caveats: ['Alerts combine live weather thresholds, block pest scores, and >2% QA/QC rules.'],
+      tools_called: ['list_alerts'],
+      refused: false,
     };
   }
 

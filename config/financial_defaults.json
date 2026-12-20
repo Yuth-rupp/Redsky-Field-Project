@@ -135,5 +135,26 @@
         "opening_cash_usd": 0.0
       }
     }
+  },
+  "assumption_metadata": {
+    "selling_price_grade_a": { "source": "", "date": "2026-10-01", "owner": "Farm Commercial Lead", "confidence": "Low", "needs_source": true, "note": "Local wholesale chili quote required (placeholder default)." },
+    "selling_price_grade_b": { "source": "", "date": "2026-10-01", "owner": "Farm Commercial Lead", "confidence": "Low", "needs_source": true, "note": "Secondary/processor off-take quote required." },
+    "grade_a_share_pct": { "source": "", "date": "2026-10-01", "owner": "Packhouse Lead", "confidence": "Low", "needs_source": true, "note": "Pending Stage 8 packhouse grading tally." },
+    "grade_b_share_pct": { "source": "", "date": "2026-10-01", "owner": "Packhouse Lead", "confidence": "Low", "needs_source": true, "note": "Pending Stage 8 packhouse grading tally." },
+    "post_harvest_shrink_pct": { "source": "", "date": "2026-10-01", "owner": "Packhouse Lead", "confidence": "Low", "needs_source": true, "note": "Pending Stage 8 reject weigh-outs." },
+    "urea_cost_kg": { "source": "", "date": "2026-10-01", "owner": "Procurement", "confidence": "Medium", "needs_source": true, "note": "Attach supplier invoice." },
+    "npk_cost_kg": { "source": "", "date": "2026-10-01", "owner": "Procurement", "confidence": "Medium", "needs_source": true, "note": "Attach supplier invoice." },
+    "dap_cost_kg": { "source": "", "date": "2026-10-01", "owner": "Procurement", "confidence": "Medium", "needs_source": true, "note": "Attach supplier invoice." },
+    "kcl_cost_kg": { "source": "", "date": "2026-10-01", "owner": "Procurement", "confidence": "Medium", "needs_source": true, "note": "Attach supplier invoice." },
+    "manure_cost_m3": { "source": "", "date": "2026-10-01", "owner": "Procurement", "confidence": "Low", "needs_source": true, "note": "Local organic manure supplier quote needed." },
+    "lime_cost_kg": { "source": "DSSA Soil Lab avoidance baseline", "date": "2026-10-01", "owner": "Agronomy Lead", "confidence": "Medium", "needs_source": true, "note": "Verify delivered unit cost per kg." },
+    "super_p_cost_kg": { "source": "DSSA Soil Lab avoidance baseline", "date": "2026-10-01", "owner": "Agronomy Lead", "confidence": "Medium", "needs_source": true, "note": "Verify delivered unit cost per kg." },
+    "seed_nursery_ha": { "source": "", "date": "2026-10-01", "owner": "Nursery Manager", "confidence": "Low", "needs_source": true, "note": "Golden Coin Seeds invoice pending." },
+    "land_prep_mulch_drip_ha": { "source": "", "date": "2026-10-01", "owner": "Operations Lead", "confidence": "Low", "needs_source": true, "note": "Contractor BOQ pending." },
+    "crop_protection_irrigation_ha": { "source": "", "date": "2026-10-01", "owner": "Agronomy Lead", "confidence": "Low", "needs_source": true, "note": "Fuel & IPM invoice pending." },
+    "field_maintenance_labor_ha": { "source": "", "date": "2026-10-01", "owner": "HR / Field Lead", "confidence": "Low", "needs_source": true, "note": "Cambodia wage sheet pending." },
+    "harvest_picking_packing_kg": { "source": "", "date": "2026-10-01", "owner": "Packhouse Lead", "confidence": "Low", "needs_source": true, "note": "Piece-rate picking contract pending." },
+    "fixed_monthly_overhead_usd": { "source": "", "date": "2026-10-01", "owner": "Finance Lead", "confidence": "Low", "needs_source": true, "note": "Trial balance confirmation pending." },
+    "opening_cash_usd": { "source": "Treasury baseline config", "date": "2026-06-01", "owner": "Finance Lead", "confidence": "Medium", "needs_source": false, "note": "Working capital reserve assumption." }
   }
 }

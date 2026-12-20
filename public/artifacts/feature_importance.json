@@ -1,0 +1,259 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-20T16:48:21.437605+00:00",
+  "data_hash": "c7118d4951ad5cb8",
+  "shortcut_feature": "planting_doy",
+  "cat_b_doy_importance_pct": 82.24,
+  "grouped_permutation_importance": [
+    {
+      "feature": "branches_mean",
+      "global_perm_mae_delta": 1.782,
+      "within_zone_perm_mae_delta": 0.509,
+      "confounded_drop_pct": 71.4
+    },
+    {
+      "feature": "planting_doy",
+      "global_perm_mae_delta": 1.254,
+      "within_zone_perm_mae_delta": 0.222,
+      "confounded_drop_pct": 82.3
+    },
+    {
+      "feature": "vigor_score_mean",
+      "global_perm_mae_delta": 0.688,
+      "within_zone_perm_mae_delta": 0.194,
+      "confounded_drop_pct": 71.8
+    },
+    {
+      "feature": "s2_survival_pct",
+      "global_perm_mae_delta": 0.573,
+      "within_zone_perm_mae_delta": 0.457,
+      "confounded_drop_pct": 20.2
+    },
+    {
+      "feature": "plants_flowering_pct",
+      "global_perm_mae_delta": 0.534,
+      "within_zone_perm_mae_delta": 0.454,
+      "confounded_drop_pct": 15.1
+    },
+    {
+      "feature": "canopy_avg_cm_mean",
+      "global_perm_mae_delta": 0.241,
+      "within_zone_perm_mae_delta": 0.162,
+      "confounded_drop_pct": 32.8
+    },
+    {
+      "feature": "height_cm_mean",
+      "global_perm_mae_delta": 0.237,
+      "within_zone_perm_mae_delta": 0.17,
+      "confounded_drop_pct": 28.0
+    },
+    {
+      "feature": "flowers_per_plant_mean",
+      "global_perm_mae_delta": 0.123,
+      "within_zone_perm_mae_delta": 0.09,
+      "confounded_drop_pct": 27.1
+    }
+  ],
+  "partial_dependence": {
+    "planting_doy": [
+      {
+        "x": 186.0,
+        "pred": 19.12
+      },
+      {
+        "x": 188.79,
+        "pred": 19.72
+      },
+      {
+        "x": 200.36,
+        "pred": 18.79
+      },
+      {
+        "x": 211.76,
+        "pred": 16.5
+      },
+      {
+        "x": 225.24,
+        "pred": 16.4
+      },
+      {
+        "x": 230.73,
+        "pred": 16.58
+      },
+      {
+        "x": 235.21,
+        "pred": 16.66
+      },
+      {
+        "x": 243.0,
+        "pred": 16.75
+      }
+    ],
+    "branches_mean": [
+      {
+        "x": 1.9,
+        "pred": 16.43
+      },
+      {
+        "x": 2.38,
+        "pred": 16.61
+      },
+      {
+        "x": 2.78,
+        "pred": 17.85
+      },
+      {
+        "x": 3.15,
+        "pred": 18.67
+      },
+      {
+        "x": 4.06,
+        "pred": 18.86
+      },
+      {
+        "x": 4.57,
+        "pred": 18.97
+      },
+      {
+        "x": 5.01,
+        "pred": 18.43
+      },
+      {
+        "x": 7.52,
+        "pred": 13.75
+      }
+    ],
+    "vigor_score_mean": [
+      {
+        "x": 2.63,
+        "pred": 17.74
+      },
+      {
+        "x": 3.09,
+        "pred": 17.94
+      },
+      {
+        "x": 3.41,
+        "pred": 17.69
+      },
+      {
+        "x": 3.64,
+        "pred": 17.49
+      },
+      {
+        "x": 3.75,
+        "pred": 17.67
+      },
+      {
+        "x": 3.84,
+        "pred": 17.97
+      },
+      {
+        "x": 4.06,
+        "pred": 17.77
+      },
+      {
+        "x": 4.78,
+        "pred": 15.58
+      }
+    ],
+    "s2_survival_pct": [
+      {
+        "x": 75.0,
+        "pred": 18.24
+      },
+      {
+        "x": 85.0,
+        "pred": 17.5
+      },
+      {
+        "x": 90.0,
+        "pred": 18.38
+      },
+      {
+        "x": 95.0,
+        "pred": 16.24
+      }
+    ]
+  },
+  "planting_week_zone_crosstab": [
+    {
+      "planting_week": "2026-W27",
+      "counts": {
+        "Z09": 2,
+        "Z10": 4
+      }
+    },
+    {
+      "planting_week": "2026-W28",
+      "counts": {
+        "Z09": 7,
+        "Z10": 3
+      }
+    },
+    {
+      "planting_week": "2026-W29",
+      "counts": {
+        "Z07": 1,
+        "Z09": 3,
+        "Z10": 1
+      }
+    },
+    {
+      "planting_week": "2026-W30",
+      "counts": {
+        "Z07": 3
+      }
+    },
+    {
+      "planting_week": "2026-W31",
+      "counts": {
+        "Z07": 6,
+        "Z08": 2
+      }
+    },
+    {
+      "planting_week": "2026-W32",
+      "counts": {
+        "Z06": 1,
+        "Z08": 4
+      }
+    },
+    {
+      "planting_week": "2026-W33",
+      "counts": {
+        "Z04": 1,
+        "Z06": 6
+      }
+    },
+    {
+      "planting_week": "2026-W34",
+      "counts": {
+        "Z04": 4,
+        "Z05": 4,
+        "Z06": 3
+      }
+    },
+    {
+      "planting_week": "2026-W35",
+      "counts": {
+        "Z03": 4,
+        "Z05": 3
+      }
+    },
+    {
+      "planting_week": "2026-W36",
+      "counts": {
+        "Z03": 2,
+        "Z05": 1,
+        "Z07": 1
+      }
+    },
+    {
+      "planting_week": "2026-W42",
+      "counts": {
+        "Z06": 1
+      }
+    }
+  ]
+}

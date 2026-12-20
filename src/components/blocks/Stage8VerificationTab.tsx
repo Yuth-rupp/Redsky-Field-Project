@@ -15,7 +15,6 @@ import {
 } from 'recharts';
 import {
   Activity,
-  CheckCircle2,
   Database,
   Download,
   FileJson,
@@ -33,15 +32,17 @@ import {
   Upload,
 } from 'lucide-react';
 import { KpiCard } from '../KpiCard';
+import { QuickWeighInForm } from '../QuickWeighInForm';
 import { DEFAULT_CALIBRATION_PARAMS } from '../../lib/calibration';
-import { INITIAL_TRUTH } from '../../lib/truthLoader';
+import { BUNDLED_LEARNING_CURVE } from '../../lib/mlArtifactsLoader';
+import { useTruth } from '../../lib/useTruth';
 import { useFarmState } from '../../hooks/useFarmState';
 import { downloadCsvFile } from '../../utils/calculations';
-import { parseAndValidateFieldFile } from '../../utils/xlsxExport';
 
 type Stage8Mode = 'ledger' | 'calibration' | 'bayes_ewma' | 'snapshots';
 
 export const Stage8VerificationTab: React.FC = () => {
+  const { truth } = useTruth();
   const {
     frozenBlockForecasts,
     stage8WeighIns,
@@ -131,9 +132,12 @@ export const Stage8VerificationTab: React.FC = () => {
     );
   };
 
+  const retrainThreshold = BUNDLED_LEARNING_CURVE.retraining_threshold_blocks;
+  const retrainingReady = stage8Metrics.weighedCount >= retrainThreshold;
+
   const handleExportActualCsv = () => {
     downloadCsvFile(
-      'actual_harvest_input.csv',
+      'weighins_for_retraining.csv',
       [
         'block_id',
         'zone',
@@ -143,6 +147,8 @@ export const Stage8VerificationTab: React.FC = () => {
         'frozen_p90_kg',
         'actual_harvest_kg',
         'harvest_date',
+        'picker_crew',
+        'grade',
         'coverage_status',
         'snapshot_id',
       ],
@@ -164,13 +170,15 @@ export const Stage8VerificationTab: React.FC = () => {
           f.p90Kg,
           w ? w.actualHarvestKg : '',
           w ? w.harvestDate : '',
+          w?.pickerCrew ?? '',
+          w?.grade ?? '',
           status,
           activeFrozenSnapshot?.snapshotId ?? 'LIVE_BASELINE',
         ];
       })
     );
     addToast(
-      'Exported actual_harvest_input.csv',
+      'Exported weighins_for_retraining.csv',
       `Included ${stage8Metrics.weighedCount} verified weigh-ins alongside ${frozenBlockForecasts.length} frozen P10–P90 forecasts.`,
       'info'
     );
@@ -178,6 +186,7 @@ export const Stage8VerificationTab: React.FC = () => {
 
   const handleImportCsv = async (file: File) => {
     try {
+      const { parseAndValidateFieldFile } = await import('../../utils/xlsxExport');
       const parsed = await parseAndValidateFieldFile(file);
       let imported = 0;
       const validIds = new Set(frozenBlockForecasts.map((f) => f.blockId));
@@ -240,6 +249,62 @@ export const Stage8VerificationTab: React.FC = () => {
 
   return (
     <div className="space-y-4">
+      {retrainingReady && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/35 dark:text-emerald-100">
+          <div>
+            <strong>Retraining Ready ({stage8Metrics.weighedCount}/{retrainThreshold}+ blocks verified):</strong>{' '}
+            Export verified packhouse weights to re-run <span className="font-mono">python3 ml/run_all.py</span>.
+          </div>
+          <button
+            type="button"
+            onClick={handleExportActualCsv}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export for next ML run
+          </button>
+        </div>
+      )}
+
+      {/* Forecast-Before vs Forecast-After Summary Strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827]">
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Forecast Before Calibration</div>
+          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+            {calibrationSummary.uncalibratedP50TotalTonnes.toLocaleString()} t
+          </div>
+        </div>
+        <div className="rounded-xl border border-[#0072B2]/30 bg-sky-50/40 p-3.5 dark:border-sky-800 dark:bg-sky-950/20">
+          <div className="text-[11px] font-medium text-sky-900 dark:text-sky-200">Forecast After Bayesian Update</div>
+          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+            {calibrationSummary.calibratedP50TotalTonnes.toLocaleString()} t{' '}
+            <span className="text-xs font-medium text-[#0072B2] dark:text-sky-300">
+              (×{calibrationSummary.farmPosteriorMultiplier.toFixed(3)})
+            </span>
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827]">
+          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Progress to Retrain Threshold ({retrainThreshold} blocks)
+          </div>
+          <div className="mt-1 flex items-center justify-between font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
+            <span>{stage8Metrics.weighedCount} / {retrainThreshold}</span>
+            <span>{Math.min(100, Math.round((stage8Metrics.weighedCount / Math.max(1, retrainThreshold)) * 100))}%</span>
+          </div>
+          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div
+              className="h-full rounded-full bg-[#0072B2] transition-all"
+              style={{ width: `${Math.min(100, (stage8Metrics.weighedCount / Math.max(1, retrainThreshold)) * 100)}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <QuickWeighInForm
+        validBlockIds={frozenBlockForecasts.map((f) => f.blockId)}
+        onSubmit={(entry) => upsertStage8WeighIn(entry, 'manual')}
+      />
+
       {/* Offline-First Storage & Benchmark Lock Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-[#111827]">
         <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -247,7 +312,11 @@ export const Stage8VerificationTab: React.FC = () => {
             <Database className="h-3.5 w-3.5 text-[#3085D2]" />
             Store:{' '}
             <span className="font-mono uppercase text-[11px] text-[#3085D2]">
-              {stage8StorageMode === 'indexeddb' ? 'IndexedDB (Offline-First)' : 'LocalStorage Fallback'}
+              {stage8StorageMode === 'firestore'
+                ? 'Firestore + IndexedDB'
+                : stage8StorageMode === 'indexeddb'
+                ? 'IndexedDB (Offline-First)'
+                : 'LocalStorage Fallback'}
             </span>
           </span>
           <span className="text-slate-300 dark:text-slate-700">|</span>
@@ -352,7 +421,7 @@ export const Stage8VerificationTab: React.FC = () => {
           contextLine={
             calibrationSummary.pinballLossAvgKgHa !== null
               ? `Pinball loss: ${calibrationSummary.pinballLossAvgKgHa.toLocaleString()} kg/ha`
-              : `External ref MAE: ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.mae_kg_ha.toLocaleString('en-US')} kg/ha`
+              : `External ref MAE: ${truth.external_benchmarks.model3_tuned_extra_trees.mae_kg_ha.toLocaleString('en-US')} kg/ha`
           }
           tone={
             stage8Metrics.maeKgHa === null

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -19,16 +19,18 @@ import {
 } from 'lucide-react';
 import { GROWTH_STANDARD_CURVE, SOIL_LAB_FULL_PROFILES } from '../data/farmData';
 import {
+  buildZoneForecastsFromTruth,
   SOILGRIDS_DNTY_PROFILE,
-  ZONE_P10_P90_FORECASTS,
 } from '../data/scientificData';
-import { INITIAL_TRUTH } from '../lib/truthLoader';
+import { useTruth } from '../lib/useTruth';
 import { useFarmState } from '../hooks/useFarmState';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { formatUsd } from '../utils/calculations';
 
 type InspectorTab = 'overview' | 'agronomy' | 'edit';
 
 export const InspectorDrawer: React.FC = () => {
+  const { truth } = useTruth();
   const {
     selectedBlockDrawerId,
     setSelectedBlockDrawerId,
@@ -51,6 +53,12 @@ export const InspectorDrawer: React.FC = () => {
   const isZoneMode = !isBlockMode && selectedZoneNum !== null;
   const isOpen = isBlockMode || isZoneMode;
 
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(drawerRef, isOpen, () => {
+    setSelectedBlockDrawerId(null);
+    setSelectedZoneNum(null);
+  });
+
   const block = useMemo(
     () =>
       selectedBlockDrawerId
@@ -72,12 +80,13 @@ export const InspectorDrawer: React.FC = () => {
     () => (activeZoneNum !== null ? zones.find((z) => z.zone === activeZoneNum) ?? null : null),
     [activeZoneNum, zones]
   );
+  const zoneForecasts = useMemo(() => buildZoneForecastsFromTruth(truth), [truth]);
   const zoneP10P90 = useMemo(
     () =>
       activeZoneNum !== null
-        ? ZONE_P10_P90_FORECASTS.find((z) => z.zone === activeZoneNum) ?? null
+        ? zoneForecasts.find((z) => z.zone === activeZoneNum) ?? null
         : null,
-    [activeZoneNum]
+    [activeZoneNum, zoneForecasts]
   );
   const zoneBlocks = useMemo(
     () =>
@@ -176,6 +185,7 @@ export const InspectorDrawer: React.FC = () => {
       onClick={handleClose}
     >
       <div
+        ref={drawerRef}
         className="flex h-full w-full max-w-xl flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0D1422]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
@@ -473,7 +483,7 @@ export const InspectorDrawer: React.FC = () => {
                   Modeling Provenance
                 </div>
                 <p className="mt-1 leading-relaxed text-slate-600 dark:text-slate-300">
-                  Headline transfer priors reference the <strong>3-Model WorldVeg-to-DNTY Chain</strong> (external benchmark R² = {INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2}, MAE {INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.mae_kg_ha.toLocaleString('en-US')} kg/ha, not reproduced here). Legacy Category {zone?.category ?? 'A'} feature-stage models are retained separately as <strong>Internal QA/QC Feature-Stage Artifacts (Category A/B)</strong>.
+                  Headline transfer priors reference the <strong>3-Model WorldVeg-to-DNTY Chain</strong> (external benchmark R² = {truth.external_benchmarks.model3_tuned_extra_trees.test_r2}, MAE {truth.external_benchmarks.model3_tuned_extra_trees.mae_kg_ha.toLocaleString('en-US')} kg/ha, not reproduced here). Legacy Category {zone?.category ?? 'A'} feature-stage models are retained separately as <strong>Internal QA/QC Feature-Stage Artifacts (Category A/B)</strong>.
                 </p>
                 <div className="mt-2 font-mono text-[11px] text-slate-500">
                   DSSA Lab Ref: {SOIL_LAB_FULL_PROFILES.labId} · Texture A1/A2 Silty-Clay Loam

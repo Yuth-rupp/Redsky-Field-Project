@@ -1,8 +1,8 @@
 """
-Live 6-Sheet Excel Financial & Agronomic Workbook Exporter.
+Live 9-Sheet Excel Financial & Agronomic Workbook Exporter.
 Synchronizes exports/RedSky86_Master_Cashflow_Workbook.xlsx directly with
-cleaned data, ML block forecasts, data quality audit, and active real-system
-cashflow parameters (with live dynamic Excel formulas, charts, and dropdowns).
+cleaned data, ML block forecasts, zone summaries, forecast reconciliation,
+soil lab evidence, data quality audit, and active cashflow parameters.
 """
 from __future__ import annotations
 
@@ -115,6 +115,9 @@ def build_excel_workbook() -> Path:
     ws_blk = wb.create_sheet("04_Block_Yield_Forecast")
     ws_val = wb.create_sheet("05_ML_Model_Validation")
     ws_dq = wb.create_sheet("06_Data_Cleaning_Audit")
+    ws_zone = wb.create_sheet("07_Zone_Summary")
+    ws_rec = wb.create_sheet("08_Forecast_Reconciliation")
+    ws_soil = wb.create_sheet("09_Soil_Lab_DSSA")
 
     # ---------------- SHEET 03: ASSUMPTIONS & INPUTS ----------------
     ws = ws_inp
@@ -449,11 +452,137 @@ def build_excel_workbook() -> Path:
             ws.cell(rr, ci, v)
         style_range(ws, 1, rr, len(dq_hdrs), rr, font=F_REG, fill=ZEBRA_FILL if rr % 2 else WHITE_FILL, border=B_CELL)
 
+    # ---------------- SHEET 07: ZONE SUMMARY ----------------
+    ws = ws_zone
+    ws["A1"] = "ZONE-LEVEL YIELD SUMMARY & UNPLANTED POTENTIAL (Z01–Z10)"
+    ws["A1"].font = F_TITLE
+    ws["A2"] = "Source: data/processed/zone_summary.csv (fallback aggregation from block_predictions.csv)."
+    ws["A2"].font = F_SUB
+    z_hdrs = [
+        "Zone", "Category", "Planted Blocks", "Idle Blocks", "Planted Ha",
+        "Survival %", "Mkt Fruits/Plt", "Local Base (t)", "Local Cons (t)", "Local Opt (t)", "Mean (t/ha)"
+    ]
+    for ci, h in enumerate(z_hdrs, 1):
+        ws.cell(4, ci, h)
+    style_range(ws, 1, 4, len(z_hdrs), 4, font=F_HDR, fill=DARK_HDR, alignment=AL_C, border=B_CELL)
+    zone_csv = PROC_DIR / "zone_summary.csv"
+    if zone_csv.exists():
+        z_df = pd.read_csv(zone_csv).sort_values("zone")
+        for idx, r in enumerate(z_df.to_dict("records")):
+            rr = 5 + idx
+            area_ha = float(r.get("ha", 0.0))
+            base_t = float(r.get("tot_tonnes_base", 0.0))
+            row_vals = [
+                f"Z{int(r['zone']):02d}",
+                str(r["category"]).replace("_", " "),
+                int(r.get("blocks", 0)),
+                int(r.get("idle_blocks", 0)),
+                round(area_ha, 2),
+                round(float(r.get("surv_pct", 0.0)) / 100.0, 4),
+                round(float(r.get("mkt_fruits", 0.0)), 2),
+                round(base_t, 1),
+                round(float(r.get("tot_tonnes_cons", 0.0)), 1),
+                round(float(r.get("tot_tonnes_opt", 0.0)), 1),
+                round(base_t / area_ha, 2) if area_ha > 0 else 0.0,
+            ]
+            for ci, v in enumerate(row_vals, 1):
+                ws.cell(rr, ci, v)
+            style_range(ws, 1, rr, len(z_hdrs), rr, font=F_REG, fill=ZEBRA_FILL if rr % 2 else WHITE_FILL, border=B_CELL)
+            for ci, nf in [(5, "0.00"), (6, "0.0%"), (7, "0.00"), (8, "#,##0.0"), (9, "#,##0.0"), (10, "#,##0.0"), (11, "0.00")]:
+                ws.cell(rr, ci).number_format = nf
+    else:
+        grouped = full.groupby(["zone", "category"], as_index=False).agg(
+            blocks=("block_id", "count"),
+            surv_pct=("survival_used_pct", "mean"),
+            mkt_fruits=("final_mkt_fruits", "mean"),
+            kg_base=("block_harvest_kg_base", "sum"),
+        ).sort_values("zone")
+        ha_per_blk = 100.0 / float(meta["TOTAL_BLOCKS_ALL"])
+        for idx, r in enumerate(grouped.to_dict("records")):
+            rr = 5 + idx
+            area_ha = int(r["blocks"]) * ha_per_blk
+            base_t = float(r["kg_base"]) / 1000.0
+            row_vals = [
+                f"Z{int(r['zone']):02d}",
+                str(r["category"]).replace("_", " "),
+                int(r["blocks"]),
+                0,
+                round(area_ha, 2),
+                round(float(r["surv_pct"]) / 100.0, 4),
+                round(float(r["mkt_fruits"]), 2),
+                round(base_t, 1),
+                round(base_t * 0.82258, 1),
+                round(base_t * 1.18710, 1),
+                round(base_t / area_ha, 2) if area_ha > 0 else 0.0,
+            ]
+            for ci, v in enumerate(row_vals, 1):
+                ws.cell(rr, ci, v)
+            style_range(ws, 1, rr, len(z_hdrs), rr, font=F_REG, fill=ZEBRA_FILL if rr % 2 else WHITE_FILL, border=B_CELL)
+
+    # ---------------- SHEET 08: FORECAST RECONCILIATION ----------------
+    ws = ws_rec
+    ws["A1"] = "FORECAST RECONCILIATION — LOCAL VOLUME VS. EXTERNAL TRANSFER PRIOR"
+    ws["A1"].font = F_TITLE
+    agro_cfg = json.loads((CONFIG_DIR / "agronomic_standards.json").read_text(encoding="utf-8"))
+    truth_path = BASE_DIR / "public" / "artifacts" / "truth.json"
+    if truth_path.exists():
+        truth_data = json.loads(truth_path.read_text(encoding="utf-8"))
+        rec = truth_data["reconciliation"]
+        sband = rec["sanity_band"]
+        cf_imp = rec["cashflow_impact"]["reconciled_envelope"]
+        data_hash = truth_data.get("data_hash", "unknown")
+        ws["A2"] = f"Synchronized with public/artifacts/truth.json (data_hash: {data_hash})"
+        ws["A2"].font = F_SUB
+        rec_rows = [
+            ("Method A — Local Decomposed Volume", rec["local_method"]["tonnes_base"], rec["local_method"]["mean_t_ha"], f"{rec['local_method']['tonnes_low']}–{rec['local_method']['tonnes_high']} t", rec["local_method"]["provenance"]["label"]),
+            ("Method B — WorldVeg Transfer Prior", rec["transfer_method"]["tonnes_p50"], rec["transfer_method"]["mean_t_ha"], f"{rec['transfer_method']['tonnes_p10']}–{rec['transfer_method']['tonnes_p90']} t", rec["transfer_method"]["provenance"]["label"]),
+            ("Method Gap Ratio (Local / Transfer)", rec["ratio_local_to_transfer"], "", "Multiplicative ratio", "Disagreement captured in union envelope"),
+            ("Provisional Sanity Band", f"{sband['low_t_ha']}–{sband['high_t_ha']} t/ha", sband.get("typical_t_ha", ""), sband.get("label", ""), sband.get("citation_status", "needs source")),
+            ("Reconciled P50 (50/50 Geometric Mean)", rec["reconciled"]["p50_tonnes"], rec["reconciled"]["p50_mean_t_ha"], f"{rec['reconciled']['p10_tonnes']}–{rec['reconciled']['p90_tonnes']} t", rec["reconciled"]["method_rule"]),
+            ("Reconciled Cashflow P10 Net (USD)", cf_imp["P10"]["net_cashflow_usd"], cf_imp["P10"]["roi_pct"], f"Break-even ${cf_imp['P10']['break_even_price_kg']}/kg", "Scaled from P10 harvest"),
+            ("Reconciled Cashflow P50 Net (USD)", cf_imp["P50"]["net_cashflow_usd"], cf_imp["P50"]["roi_pct"], f"Break-even ${cf_imp['P50']['break_even_price_kg']}/kg", "Scaled from P50 harvest"),
+            ("Reconciled Cashflow P90 Net (USD)", cf_imp["P90"]["net_cashflow_usd"], cf_imp["P90"]["roi_pct"], f"Break-even ${cf_imp['P90']['break_even_price_kg']}/kg", "Scaled from P90 harvest"),
+        ]
+    else:
+        sband = agro_cfg.get("sanity_band", {"low_t_ha": 8, "typical_t_ha": 13, "high_t_ha": 18, "citation_status": "needs source"})
+        local_t = round(float(full["block_harvest_kg_base"].sum()) / 1000.0, 1)
+        planted_ha = float(meta["N_PLANTED"]) * (100.0 / float(meta["TOTAL_BLOCKS_ALL"]))
+        ws["A2"] = "Fallback calculation (public/artifacts/truth.json not found)."
+        ws["A2"].font = F_SUB
+        rec_rows = [
+            ("Method A — Local Decomposed Volume", local_t, round(local_t / planted_ha, 2), f"{round(local_t * 0.82258, 1)}–{round(local_t * 1.18710, 1)} t", "Reproduced from repo data"),
+            ("Provisional Sanity Band", f"{sband['low_t_ha']}–{sband['high_t_ha']} t/ha", sband.get("typical_t_ha", ""), "config/agronomic_standards.json", sband.get("citation_status", "needs source")),
+        ]
+    for ci, h in enumerate(["Metric", "Value (t / USD / Ratio)", "Mean t/ha / ROI %", "Range / Context", "Provenance / Status"], 1):
+        ws.cell(4, ci, h)
+    style_range(ws, 1, 4, 5, 4, font=F_HDR, fill=DARK_HDR, alignment=AL_C, border=B_CELL)
+    for idx, rv in enumerate(rec_rows):
+        rr = 5 + idx
+        for ci, v in enumerate(rv, 1):
+            ws.cell(rr, ci, v)
+        style_range(ws, 1, rr, 5, rr, font=F_REG, fill=ZEBRA_FILL if rr % 2 else WHITE_FILL, border=B_CELL)
+
+    # ---------------- SHEET 09: SOIL LAB DSSA ----------------
+    ws = ws_soil
+    ws["A1"] = "SOIL LAB DIAGNOSTICS — DSSA / RUPP CHEMISTRY EVIDENCE"
+    ws["A1"].font = F_TITLE
+    ws["A2"] = "Source: config/agronomic_standards.json (soil_evidence). Covers lab-verified Fields A1/A2."
+    ws["A2"].font = F_SUB
+    s_hdrs = ["Parameter", "Field A1", "Field A2", "Target", "Action", "Saving"]
+    for ci, h in enumerate(s_hdrs, 1):
+        ws.cell(4, ci, h)
+    style_range(ws, 1, 4, len(s_hdrs), 4, font=F_HDR, fill=DARK_HDR, alignment=AL_C, border=B_CELL)
+    for idx, r in enumerate(agro_cfg.get("soil_evidence", [])):
+        rr = 5 + idx
+        for ci, v in enumerate([r.get("param", ""), r.get("a1", ""), r.get("a2", ""), r.get("target", ""), r.get("action", ""), r.get("saving", "")], 1):
+            ws.cell(rr, ci, v)
+        style_range(ws, 1, rr, len(s_hdrs), rr, font=F_REG, fill=ZEBRA_FILL if rr % 2 else WHITE_FILL, border=B_CELL)
+
     # ---------------- SHEET 01: EXECUTIVE DASHBOARD ----------------
     ws = ws_dash
     ws["A1"] = "RED SKY 86 F1 — EXECUTIVE AGRONOMIC & REAL-SYSTEM CASHFLOW DASHBOARD"
     ws["A1"].font = F_TITLE
-    ws["A2"] = f"Active Financial Preset: {fin_cfg.get('active_preset', 'Custom')} | Live Formulas Linked Across All 6 Sheets"
+    ws["A2"] = f"Active Financial Preset: {fin_cfg.get('active_preset', 'Custom')} | Live Formulas Linked Across All 9 Sheets"
     ws["A2"].font = F_SUB
 
     kpis = [
@@ -495,7 +624,7 @@ def build_excel_workbook() -> Path:
     c2.height = 9.5
     ws_dash.add_chart(c2, "I12")
 
-    for sheet in (ws_inp, ws_cf, ws_blk, ws_val, ws_dq):
+    for sheet in (ws_inp, ws_cf, ws_blk, ws_val, ws_dq, ws_zone, ws_rec, ws_soil):
         autofit_cols(sheet)
     for c_i in range(1, 10):
         ws_dash.column_dimensions[get_column_letter(c_i)].width = 18
@@ -506,4 +635,4 @@ def build_excel_workbook() -> Path:
 
 if __name__ == "__main__":
     out = build_excel_workbook()
-    print(f"Synced live 6-sheet Excel workbook: {out}")
+    print(f"Synced live 9-sheet Excel workbook: {out}")

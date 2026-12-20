@@ -1,0 +1,134 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-20T16:48:21.437605+00:00",
+  "data_hash": "c7118d4951ad5cb8",
+  "conformal_residuals": {
+    "q10_signed": -12.125,
+    "q50_signed": 0.159,
+    "q90_signed": 15.167,
+    "nominal_coverage_pct": 80.0,
+    "empirical_oof_coverage_pct": 79.1,
+    "within_8pp_target": true,
+    "method": "Leave-One-Zone-Out (LOZO) split-conformal signed residual quantiles"
+  },
+  "zone_coverage": [
+    {
+      "zone": 3,
+      "zone_code": "Z03",
+      "n": 6,
+      "nominal_pct": 80.0,
+      "empirical_pct": 100.0,
+      "gap_pp": 20.0,
+      "within_8pp": false,
+      "mean_bias": 0.2,
+      "mae": 2.63
+    },
+    {
+      "zone": 4,
+      "zone_code": "Z04",
+      "n": 5,
+      "nominal_pct": 80.0,
+      "empirical_pct": 100.0,
+      "gap_pp": 20.0,
+      "within_8pp": false,
+      "mean_bias": -0.76,
+      "mae": 1.12
+    },
+    {
+      "zone": 5,
+      "zone_code": "Z05",
+      "n": 8,
+      "nominal_pct": 80.0,
+      "empirical_pct": 100.0,
+      "gap_pp": 20.0,
+      "within_8pp": false,
+      "mean_bias": -1.33,
+      "mae": 3.13
+    },
+    {
+      "zone": 6,
+      "zone_code": "Z06",
+      "n": 11,
+      "nominal_pct": 80.0,
+      "empirical_pct": 100.0,
+      "gap_pp": 20.0,
+      "within_8pp": false,
+      "mean_bias": 0.34,
+      "mae": 3.84
+    },
+    {
+      "zone": 7,
+      "zone_code": "Z07",
+      "n": 11,
+      "nominal_pct": 80.0,
+      "empirical_pct": 72.7,
+      "gap_pp": -7.3,
+      "within_8pp": true,
+      "mean_bias": 6.45,
+      "mae": 9.74
+    },
+    {
+      "zone": 8,
+      "zone_code": "Z08",
+      "n": 6,
+      "nominal_pct": 80.0,
+      "empirical_pct": 83.3,
+      "gap_pp": 3.3,
+      "within_8pp": true,
+      "mean_bias": -11.05,
+      "mae": 11.05
+    },
+    {
+      "zone": 9,
+      "zone_code": "Z09",
+      "n": 12,
+      "nominal_pct": 80.0,
+      "empirical_pct": 66.7,
+      "gap_pp": -13.3,
+      "within_8pp": false,
+      "mean_bias": 11.63,
+      "mae": 11.63
+    },
+    {
+      "zone": 10,
+      "zone_code": "Z10",
+      "n": 8,
+      "nominal_pct": 80.0,
+      "empirical_pct": 25.0,
+      "gap_pp": -55.0,
+      "within_8pp": false,
+      "mean_bias": -14.36,
+      "mae": 14.36
+    }
+  ],
+  "calibration_bins": [
+    {
+      "bin_label": "Q1 (11.7\u201314.8)",
+      "n": 17,
+      "pred_mean": 13.83,
+      "actual_mean": 23.42,
+      "abs_bias": 9.59
+    },
+    {
+      "bin_label": "Q2 (14.9\u201316.5)",
+      "n": 17,
+      "pred_mean": 15.61,
+      "actual_mean": 16.38,
+      "abs_bias": 0.77
+    },
+    {
+      "bin_label": "Q3 (16.8\u201318.8)",
+      "n": 17,
+      "pred_mean": 17.92,
+      "actual_mean": 17.14,
+      "abs_bias": -0.78
+    },
+    {
+      "bin_label": "Q4 (18.9\u201327.8)",
+      "n": 16,
+      "pred_mean": 21.04,
+      "actual_mean": 12.1,
+      "abs_bias": -8.94
+    }
+  ]
+}

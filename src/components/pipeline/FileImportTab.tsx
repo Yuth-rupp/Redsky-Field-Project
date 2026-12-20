@@ -17,11 +17,7 @@ import { useFarmState } from '../../hooks/useFarmState';
 import { validateImportBatchWithZod } from '../../lib/dataTrust';
 import { apiClient } from '../../services/apiClient';
 import { downloadCsvFile, formatSignedUsd, formatUsd } from '../../utils/calculations';
-import {
-  parseAndValidateFieldFile,
-  validateFieldDataRows,
-  type ParsedUploadResult,
-} from '../../utils/xlsxExport';
+import type { ParsedUploadResult } from '../../utils/xlsxExport';
 
 export const FileImportTab: React.FC = () => {
   const {
@@ -38,6 +34,7 @@ export const FileImportTab: React.FC = () => {
   } = useFarmState();
 
   const [uploadResult, setUploadResult] = useState<ParsedUploadResult | null>(null);
+  const [parseError, setParseError] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [justAppliedFile, setJustAppliedFile] = useState<string | null>(null);
@@ -47,8 +44,10 @@ export const FileImportTab: React.FC = () => {
 
   const handleFile = async (file: File) => {
     setParsing(true);
+    setParseError(null);
     setJustAppliedFile(null);
     try {
+      const { parseAndValidateFieldFile } = await import('../../utils/xlsxExport');
       const parsed = await parseAndValidateFieldFile(file);
       setUploadResult(parsed);
       logSyncEvent(
@@ -74,7 +73,11 @@ export const FileImportTab: React.FC = () => {
         `${parsed.validRows} of ${parsed.totalRows} rows ready for live re-analysis (${parsed.anomalies.length} flags).`,
         'local'
       );
-    } catch {
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'Invalid file structure';
+      setParseError(
+        `Could not parse "${file.name}": ${detail}. Ensure UTF-8 .csv or .xlsx with a header row including block_id.`
+      );
       addToast(
         'Unable to Parse File',
         'Upload a valid .csv or .xlsx sheet containing block_id plus scouting or harvest columns.',
@@ -113,7 +116,7 @@ export const FileImportTab: React.FC = () => {
     );
   };
 
-  const handleSimulateTodayBatch = () => {
+  const handleSimulateTodayBatch = async () => {
     setJustAppliedFile(null);
     const simulatedRows: Record<string, unknown>[] = [
       {
@@ -167,6 +170,7 @@ export const FileImportTab: React.FC = () => {
         actual_harvest_kg: '',
       },
     ];
+    const { validateFieldDataRows } = await import('../../utils/xlsxExport');
     const parsed = validateFieldDataRows(
       simulatedRows,
       `Simulated_Daily_Field_Batch_${todayIso}.csv`,
@@ -321,6 +325,16 @@ export const FileImportTab: React.FC = () => {
           </button>
         </div>
 
+        {parseError && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200"
+          >
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <span>{parseError}</span>
+          </div>
+        )}
+
         {justAppliedFile && !uploadResult && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/30 dark:text-emerald-200">
             <div className="flex items-center gap-2 font-medium">
@@ -370,10 +384,17 @@ export const FileImportTab: React.FC = () => {
                   </div>
                 )}
                 {zodReport.rejectedRows.length > 0 && (
-                  <ul className="mt-2 space-y-1 border-t border-amber-200/70 pt-2 text-[11px] dark:border-amber-500/20">
+                  <ul className="mt-2 space-y-1.5 border-t border-amber-200/70 pt-2 text-[11px] dark:border-amber-500/20">
                     {zodReport.rejectedRows.slice(0, 5).map((rej) => (
-                      <li key={`${rej.rowNum}-${rej.blockId}`} className="font-mono">
-                        Row {rej.rowNum} ({rej.blockId}): {rej.issues.join(' · ')}
+                      <li key={`${rej.rowNum}-${rej.blockId}`}>
+                        <div className="font-mono font-semibold">
+                          Row {rej.rowNum} ({rej.blockId}): {rej.issues.join(' · ')}
+                        </div>
+                        {rej.fixHints.length > 0 && (
+                          <div className="mt-0.5 text-[10px] text-amber-800/90 dark:text-amber-300/90">
+                            Fix hint: {rej.fixHints.join(' · ')}
+                          </div>
+                        )}
                       </li>
                     ))}
                     {zodReport.rejectedRows.length > 5 && (

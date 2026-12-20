@@ -42,6 +42,26 @@ function getGitSha() {
   }
 }
 
+/**
+ * Normalize an array of non-negative values so their rounded tenths sum exactly to targetTotal,
+ * assigning any rounding remainder to the largest entry (e.g. Z09).
+ */
+function normalizeToTotal(values, targetTotal, decimals = 1) {
+  const sum = values.reduce((acc, v) => acc + v, 0);
+  if (sum <= 0) return values.map(() => 0);
+  const scaled = values.map((v) => round((v / sum) * targetTotal, decimals));
+  const scaledSum = round(scaled.reduce((acc, v) => acc + v, 0), decimals);
+  const diff = round(targetTotal - scaledSum, decimals);
+  if (diff !== 0) {
+    let maxIdx = 0;
+    for (let i = 1; i < scaled.length; i++) {
+      if (scaled[i] > scaled[maxIdx]) maxIdx = i;
+    }
+    scaled[maxIdx] = round(Math.max(0, scaled[maxIdx] + diff), decimals);
+  }
+  return scaled;
+}
+
 const zoneCsvPath = path.join(ROOT, 'data/processed/zone_summary.csv');
 const cvCsvPath = path.join(ROOT, 'data/processed/cv_metrics.csv');
 const cashCsvPath = path.join(ROOT, 'data/processed/monthly_cashflow.csv');
@@ -49,100 +69,177 @@ const fiCsvPath = path.join(ROOT, 'data/processed/feature_importance.csv');
 const blocksRawPath = path.join(ROOT, 'src/data/blocksRaw.ts');
 const astroCfgPath = path.join(ROOT, 'config/agronomic_standards.json');
 const finCfgPath = path.join(ROOT, 'config/financial_defaults.json');
+const dqReportPath = path.join(ROOT, 'data/cleaned/data_quality_report.json');
 
 const zoneRows = parseCsv(zoneCsvPath);
 const cvRows = parseCsv(cvCsvPath);
 const cashRows = parseCsv(cashCsvPath);
 const fiRows = parseCsv(fiCsvPath);
+const blocksRawText = fs.readFileSync(blocksRawPath, 'utf8');
 const astroCfg = JSON.parse(fs.readFileSync(astroCfgPath, 'utf8'));
 const finCfg = JSON.parse(fs.readFileSync(finCfgPath, 'utf8'));
+const dqReport = JSON.parse(fs.readFileSync(dqReportPath, 'utf8'));
 
 const dataHash = sha256([
   fs.readFileSync(zoneCsvPath),
   fs.readFileSync(cvCsvPath),
   fs.readFileSync(cashCsvPath),
   fs.readFileSync(fiCsvPath),
-  fs.readFileSync(blocksRawPath),
+  Buffer.from(blocksRawText, 'utf8'),
   fs.readFileSync(astroCfgPath),
   fs.readFileSync(finCfgPath),
+  fs.readFileSync(dqReportPath),
 ]);
 
-// External WorldVeg transfer prior (raw WorldVeg CSVs are not in repo; explicitly tagged external_benchmark: true)
+// Cross-check blocksRaw.ts counts against zone_summary.csv so block table and CSV cannot drift
+const rawPlantedMatches = blocksRawText.match(/"status"\s*:\s*"planted"/g) ?? [];
+const rawIdleMatches = blocksRawText.match(/"status"\s*:\s*"idle"/g) ?? [];
+const rawPlantedCount = rawPlantedMatches.length;
+const rawMappedCount = rawPlantedCount + rawIdleMatches.length;
+
+const csvPlantedCount = zoneRows.reduce((s, r) => s + Number(r.blocks), 0);
+const csvIdleCount = zoneRows.reduce((s, r) => s + Number(r.idle_blocks), 0);
+const csvMappedCount = csvPlantedCount + csvIdleCount;
+
+if (rawPlantedCount !== csvPlantedCount || rawMappedCount !== csvMappedCount) {
+  throw new Error(
+    `Block count mismatch between blocksRaw.ts (${rawPlantedCount}/${rawMappedCount}) and zone_summary.csv (${csvPlantedCount}/${csvMappedCount})`
+  );
+}
+
+// External WorldVeg transfer prior rates (raw WorldVeg CSVs are not in repo; explicitly tagged external_benchmark: true)
 const TRANSFER_PRIORS_BY_ZONE = {
-  1: { p10THa: 2.9, p50THa: 4.5, p90THa: 6.7, p10T: 28.4, p50T: 44.1, p90T: 65.6, highRisk: 8, hazard: 'Soil acidity (pH 5.7) + flowering rain' },
-  2: { p10THa: 3.5, p50THa: 5.4, p90THa: 7.9, p10T: 31.2, p50T: 48.1, p90T: 70.3, highRisk: 6, hazard: 'Clay drainage watch (33% clay)' },
-  3: { p10THa: 3.3, p50THa: 5.1, p90THa: 7.5, p10T: 26.4, p50T: 40.9, p90T: 60.1, highRisk: 7, hazard: 'Warm nights (≥24.2°C) during flower set' },
-  4: { p10THa: 3.4, p50THa: 5.2, p90THa: 7.6, p10T: 30.3, p50T: 46.3, p90T: 67.6, highRisk: 6, hazard: 'Moderate flowering VPD stress' },
-  5: { p10THa: 3.0, p50THa: 4.6, p90THa: 6.8, p10T: 26.7, p50T: 40.9, p90T: 60.5, highRisk: 8, hazard: 'Heavy flowering rain + soil pH 5.7' },
-  6: { p10THa: 3.3, p50THa: 5.1, p90THa: 7.4, p10T: 26.4, p50T: 40.9, p90T: 59.3, highRisk: 6, hazard: 'Warm nights + elevated RH' },
-  7: { p10THa: 4.1, p50THa: 6.3, p90THa: 9.1, p10T: 36.5, p50T: 56.1, p90T: 81.0, highRisk: 5, hazard: 'Strong canopy vigor · watch drainage' },
-  8: { p10THa: 1.5, p50THa: 2.4, p90THa: 3.7, p10T: 10.7, p50T: 17.1, p90T: 26.3, highRisk: 8, hazard: 'Severe clay waterlogging (36% clay) + pH 5.7' },
-  9: { p10THa: 6.2, p50THa: 9.3, p90THa: 13.4, p10T: 66.2, p50T: 99.3, p90T: 143.1, highRisk: 5, hazard: 'Estate benchmark · optimal fruiting window' },
-  10: { p10THa: 2.1, p50THa: 3.2, p90THa: 4.8, p10T: 16.8, p50T: 25.6, p90T: 38.4, highRisk: 9, hazard: 'Warm nights (≥24.2°C) + low 60-DAT fruit set' },
+  1: { p10THa: 2.9, p50THa: 4.5, p90THa: 6.7, highRisk: 8, hazard: 'Soil acidity (pH 5.7) + flowering rain' },
+  2: { p10THa: 3.5, p50THa: 5.4, p90THa: 7.9, highRisk: 6, hazard: 'Clay drainage watch (33% clay)' },
+  3: { p10THa: 3.3, p50THa: 5.1, p90THa: 7.5, highRisk: 7, hazard: 'Warm nights (≥24.2°C) during flower set' },
+  4: { p10THa: 3.4, p50THa: 5.2, p90THa: 7.6, highRisk: 6, hazard: 'Moderate flowering VPD stress' },
+  5: { p10THa: 3.0, p50THa: 4.6, p90THa: 6.8, highRisk: 8, hazard: 'Heavy flowering rain + soil pH 5.7' },
+  6: { p10THa: 3.3, p50THa: 5.1, p90THa: 7.4, highRisk: 6, hazard: 'Warm nights + elevated RH' },
+  7: { p10THa: 4.1, p50THa: 6.3, p90THa: 9.1, highRisk: 5, hazard: 'Strong canopy vigor · watch drainage' },
+  8: { p10THa: 1.5, p50THa: 2.4, p90THa: 3.7, highRisk: 8, hazard: 'Severe clay waterlogging (36% clay) + pH 5.7' },
+  9: { p10THa: 6.2, p50THa: 9.3, p90THa: 13.4, highRisk: 5, hazard: 'Estate benchmark · optimal fruiting window' },
+  10: { p10THa: 2.1, p50THa: 3.2, p90THa: 4.8, highRisk: 9, hazard: 'Warm nights (≥24.2°C) + low 60-DAT fruit set' },
 };
 
-const zones = zoneRows
-  .map((r) => {
-    const zoneNum = Number(r.zone);
-    const areaHa = Number(r.ha);
-    const baseT = Number(r.tot_tonnes_base);
-    const tp = TRANSFER_PRIORS_BY_ZONE[zoneNum];
-    return {
-      zone: zoneNum,
-      zone_code: `Z${String(zoneNum).padStart(2, '0')}`,
-      category: r.category === 'Category_A' ? 'A' : 'B',
-      planted_blocks: Number(r.blocks),
-      idle_blocks: Number(r.idle_blocks),
-      area_ha: round(areaHa, 2),
-      idle_ha: round(Number(r.idle_ha), 2),
-      survival_pct: round(Number(r.surv_pct), 1),
-      mkt_fruits: round(Number(r.mkt_fruits), 1),
-      kg_per_plant_base: round(Number(r.kg_plt_base), 3),
-      local_base_tonnes: round(baseT, 1),
-      local_cons_tonnes: round(Number(r.tot_tonnes_cons), 1),
-      local_opt_tonnes: round(Number(r.tot_tonnes_opt), 1),
-      local_mean_t_ha: round(baseT / Math.max(0.01, areaHa), 2),
-      idle_potential_tonnes: round(Number(r.idle_potential_tonnes), 1),
-      transfer_p10_t_ha: tp.p10THa,
-      transfer_p50_t_ha: tp.p50THa,
-      transfer_p90_t_ha: tp.p90THa,
-      transfer_p10_tonnes: tp.p10T,
-      transfer_p50_tonnes: tp.p50T,
-      transfer_p90_tonnes: tp.p90T,
-      high_risk_blocks: tp.highRisk,
-      primary_hazard: tp.hazard,
-    };
-  })
-  .sort((a, b) => a.zone - b.zone);
+const localWeight = 0.5;
+const transferWeight = 0.5;
 
-const plantedBlocks = zones.reduce((s, z) => s + z.planted_blocks, 0);
-const idleBlocks = zones.reduce((s, z) => s + z.idle_blocks, 0);
-const mappedBlocks = plantedBlocks + idleBlocks;
-const exactHaPerBlock = 100.0 / mappedBlocks;
+const sortedRows = [...zoneRows].sort((a, b) => Number(a.zone) - Number(b.zone));
+
+const plantedBlocks = csvPlantedCount;
+const idleBlocks = csvIdleCount;
+const mappedBlocks = csvMappedCount;
+const totalAreaHa = Number(astroCfg.total_farm_ha ?? 100.0);
+const exactHaPerBlock = totalAreaHa / mappedBlocks;
 const plantedAreaHa = round(plantedBlocks * exactHaPerBlock, 2);
 const idleAreaHa = round(idleBlocks * exactHaPerBlock, 2);
 
-const localBaseTonnes = round(zoneRows.reduce((s, r) => s + Number(r.tot_tonnes_base), 0), 1);
-const localConsTonnes = round(zoneRows.reduce((s, r) => s + Number(r.tot_tonnes_cons), 0), 1);
-const localOptTonnes = round(zoneRows.reduce((s, r) => s + Number(r.tot_tonnes_opt), 0), 1);
+const localBaseTonnes = round(sortedRows.reduce((s, r) => s + Number(r.tot_tonnes_base), 0), 1);
+const localConsTonnes = round(sortedRows.reduce((s, r) => s + Number(r.tot_tonnes_cons), 0), 1);
+const localOptTonnes = round(sortedRows.reduce((s, r) => s + Number(r.tot_tonnes_opt), 0), 1);
 const localCatATonnes = round(
-  zoneRows.filter((r) => r.category === 'Category_A').reduce((s, r) => s + Number(r.tot_tonnes_base), 0),
+  sortedRows.filter((r) => r.category === 'Category_A').reduce((s, r) => s + Number(r.tot_tonnes_base), 0),
   1
 );
 const localCatBTonnes = round(
-  zoneRows.filter((r) => r.category === 'Category_B').reduce((s, r) => s + Number(r.tot_tonnes_base), 0),
+  sortedRows.filter((r) => r.category === 'Category_B').reduce((s, r) => s + Number(r.tot_tonnes_base), 0),
   1
 );
 
 const transferP10Tonnes = 303;
 const transferP50Tonnes = 466;
 const transferP90Tonnes = 681;
+const transferNext7dTonnes = 21.8;
+
+const reconciledP50 = round(
+  Math.exp(localWeight * Math.log(localBaseTonnes) + transferWeight * Math.log(transferP50Tonnes)),
+  1
+);
+const reconciledP10 = round(Math.min(transferP10Tonnes, localConsTonnes), 1);
+const reconciledP90 = round(Math.max(transferP90Tonnes, localOptTonnes), 1);
+const reconciledNext7dTonnes = round(transferNext7dTonnes * (reconciledP50 / transferP50Tonnes), 1);
+
+// Compute raw per-zone transfer tonnes on exact true area_ha, then normalize to exact estate transfer sums
+const rawTransferP10 = sortedRows.map((r) => Number(r.ha) * TRANSFER_PRIORS_BY_ZONE[Number(r.zone)].p10THa);
+const rawTransferP50 = sortedRows.map((r) => Number(r.ha) * TRANSFER_PRIORS_BY_ZONE[Number(r.zone)].p50THa);
+const rawTransferP90 = sortedRows.map((r) => Number(r.ha) * TRANSFER_PRIORS_BY_ZONE[Number(r.zone)].p90THa);
+
+const normTransferP10 = normalizeToTotal(rawTransferP10, transferP10Tonnes, 1);
+const normTransferP50 = normalizeToTotal(rawTransferP50, transferP50Tonnes, 1);
+const normTransferP90 = normalizeToTotal(rawTransferP90, transferP90Tonnes, 1);
+
+// Compute per-zone reconciled envelopes and normalize to sum exactly to reconciled estate P10 / P50 / P90
+const rawRecP50 = sortedRows.map((r, i) => {
+  const localT = Math.max(0.1, Number(r.tot_tonnes_base));
+  const transferT = Math.max(0.1, normTransferP50[i]);
+  return Math.exp(localWeight * Math.log(localT) + transferWeight * Math.log(transferT));
+});
+const rawRecP10 = sortedRows.map((r, i) => Math.min(normTransferP10[i], Number(r.tot_tonnes_cons)));
+const rawRecP90 = sortedRows.map((r, i) => Math.max(normTransferP90[i], Number(r.tot_tonnes_opt)));
+
+const normRecP10 = normalizeToTotal(rawRecP10, reconciledP10, 1);
+const normRecP50 = normalizeToTotal(rawRecP50, reconciledP50, 1);
+const normRecP90 = normalizeToTotal(rawRecP90, reconciledP90, 1);
+
+const zones = sortedRows.map((r, i) => {
+  const zoneNum = Number(r.zone);
+  const areaHa = Number(r.ha);
+  const safeArea = Math.max(0.01, areaHa);
+  const baseT = Number(r.tot_tonnes_base);
+  const tp = TRANSFER_PRIORS_BY_ZONE[zoneNum];
+  const tP10 = normTransferP10[i];
+  const tP50 = normTransferP50[i];
+  const tP90 = normTransferP90[i];
+  const rP10 = normRecP10[i];
+  const rP50 = normRecP50[i];
+  const rP90 = normRecP90[i];
+
+  return {
+    zone: zoneNum,
+    zone_code: `Z${String(zoneNum).padStart(2, '0')}`,
+    category: r.category === 'Category_A' ? 'A' : 'B',
+    planted_blocks: Number(r.blocks),
+    idle_blocks: Number(r.idle_blocks),
+    area_ha: round(areaHa, 2),
+    idle_ha: round(Number(r.idle_ha), 2),
+    survival_pct: round(Number(r.surv_pct), 1),
+    mkt_fruits: round(Number(r.mkt_fruits), 1),
+    kg_per_plant_base: round(Number(r.kg_plt_base), 3),
+    local_base_tonnes: round(baseT, 1),
+    local_cons_tonnes: round(Number(r.tot_tonnes_cons), 1),
+    local_opt_tonnes: round(Number(r.tot_tonnes_opt), 1),
+    local_mean_t_ha: round(baseT / safeArea, 2),
+    idle_potential_tonnes: round(Number(r.idle_potential_tonnes), 1),
+    transfer_p10_t_ha: round(tP10 / safeArea, 2),
+    transfer_p50_t_ha: round(tP50 / safeArea, 2),
+    transfer_p90_t_ha: round(tP90 / safeArea, 2),
+    transfer_p10_tonnes: tP10,
+    transfer_p50_tonnes: tP50,
+    transfer_p90_tonnes: tP90,
+    reconciled_p10_t_ha: round(rP10 / safeArea, 2),
+    reconciled_p50_t_ha: round(rP50 / safeArea, 2),
+    reconciled_p90_t_ha: round(rP90 / safeArea, 2),
+    reconciled_p10_tonnes: rP10,
+    reconciled_p50_tonnes: rP50,
+    reconciled_p90_tonnes: rP90,
+    high_risk_blocks: tp.highRisk,
+    primary_hazard: tp.hazard,
+  };
+});
+
+// Derive formula_bug repair total from data_quality_report.json
+const dateFormulaRepairs = (dqReport.issue_summary ?? [])
+  .filter((item) => item.category === 'formula_bug')
+  .reduce((sum, item) => sum + Number(item.affected_cells ?? 0), 0);
 
 const revenueUsd = Math.round(cashRows.reduce((s, r) => s + Number(r.accrued_revenue_usd), 0));
 const totalOutflowUsd = Math.round(cashRows.reduce((s, r) => s + Number(r.total_outflow_usd), 0));
 const netCashflowUsd = Math.round(cashRows.reduce((s, r) => s + Number(r.net_cashflow_usd), 0));
 const soilSavingsUsd = Math.round(cashRows.reduce((s, r) => s + Number(r.soil_savings_usd), 0));
 const soilAvoidedKg = cashRows.reduce((s, r) => s + Number(r.soil_avoided_kg), 0);
+const dryFertKg = cashRows.reduce((s, r) => s + Number(r.dry_fert_active_kg ?? 0), 0);
+const soilAvoidedPct =
+  soilAvoidedKg + dryFertKg > 0 ? round((soilAvoidedKg / (soilAvoidedKg + dryFertKg)) * 100, 1) : 52.4;
 const grossHarvestKg = cashRows.reduce((s, r) => s + Number(r.gross_harvest_kg), 0);
 const salableHarvestKg = cashRows.reduce((s, r) => s + Number(r.salable_harvest_kg), 0);
 const openingCashUsd = Number(finCfg.active_parameters.opening_cash_usd);
@@ -182,11 +279,14 @@ function bandCashflow(band, harvestTonnes) {
   };
 }
 
-const localWeight = 0.5;
-const transferWeight = 0.5;
-const reconciledP50 = round(Math.exp(localWeight * Math.log(localBaseTonnes) + transferWeight * Math.log(transferP50Tonnes)), 1);
-const reconciledP10 = round(Math.min(transferP10Tonnes, localConsTonnes), 1);
-const reconciledP90 = round(Math.max(transferP90Tonnes, localOptTonnes), 1);
+const sanityCfg = astroCfg.sanity_band ?? {
+  low_t_ha: 8,
+  typical_t_ha: 13,
+  high_t_ha: 18,
+  label: '8–18 t/ha provisional commercial fresh-chili band',
+  citation_status: 'needs source',
+  note: 'Placeholder sanity range pending cited Cambodia/Mekong commercial Red Sky 86 F1 trial or extension literature.',
+};
 
 const truth = {
   schema_version: '1.0.0',
@@ -205,24 +305,27 @@ const truth = {
     idle_blocks: idleBlocks,
     ha_per_block_exact: round(exactHaPerBlock, 6),
     ha_per_block_fixture: 0.885,
-    total_area_ha: 100.0,
+    total_area_ha: totalAreaHa,
     planted_area_ha: plantedAreaHa,
     idle_area_ha: idleAreaHa,
-    zones_count: 10,
+    zones_count: sortedRows.length,
+    density_double_row_plants_ha: Number(astroCfg.densities_plants_per_ha['Double Row']),
+    density_single_row_plants_ha: Number(astroCfg.densities_plants_per_ha['Single Row']),
     area_mismatch_note:
       'Derived from 98 planted blocks × (100/113 ha/block) = 86.73 ha. Supersedes the rounded 98 × 0.89 = 87.22 ha value used in legacy UI components.',
   },
   data_quality: {
-    source_workbook: 'QA_QC-Management_DNTY-UKMAC.xlsx',
-    raw_rows_scanned: 129,
-    raw_cells_scanned: 40590,
-    anomalies_repaired: 1597,
-    rules_count: 15,
-    orphan_rows_quarantined: 4,
+    source_workbook: dqReport.source_workbook ?? 'QA_QC-Management_DNTY-UKMAC.xlsx',
+    raw_rows_scanned: Number(dqReport.total_raw_rows_scanned),
+    raw_cells_scanned: Number(dqReport.total_raw_cells_scanned),
+    anomalies_repaired: Number(dqReport.total_anomalies_repaired),
+    date_formula_repairs: dateFormulaRepairs,
+    rules_count: Number(dqReport.issue_types_detected),
+    orphan_rows_quarantined: Number(dqReport.orphan_rows_quarantined),
     duplicate_records: 0,
-    post_clean_completeness_pct: 100.0,
+    post_clean_completeness_pct: Number(dqReport.post_cleaning_schema_health_pct),
     soil_avoided_tonnes: round(soilAvoidedKg / 1000, 1),
-    soil_avoided_pct: 52.4,
+    soil_avoided_pct: soilAvoidedPct,
     soil_savings_usd: soilSavingsUsd,
   },
   external_benchmarks: {
@@ -250,6 +353,13 @@ const truth = {
     model3_tuned_extra_trees: {
       test_r2: 0.948,
       cv_r2: 0.9344,
+      train_r2: 0.989,
+      train_acc_pct: 94.1,
+      rf_cv_r2: 0.928,
+      ridge_cv_r2: 0.867,
+      train_mse: 0.047,
+      holdout_mse: 0.059,
+      winner_et_mse: 0.054,
       mae_kg_ha: 1110,
       baseline_mae_kg_ha: 6265,
       mae_reduction_pct: 82.3,
@@ -303,8 +413,8 @@ const truth = {
   workbook: {
     base_sheets_count: 9,
     sheets_with_ledger_count: 10,
-    python_exporter_legacy_sheets: 6,
-    note: 'Web Master .xlsx exporter writes 9 sheets (10 when custom Cash Ledger entries exist). Legacy Python exporter test checks 6 sheets.',
+    python_exporter_legacy_sheets: 9,
+    note: 'Both web Master .xlsx exporter (exceljs) and Python exporter (openpyxl) generate 9 canonical sheets (plus an optional 10th Cash_Ledger sheet in web export when user ledger entries exist).',
   },
   reconciliation: {
     local_method: {
@@ -330,7 +440,7 @@ const truth = {
       tonnes_p50: transferP50Tonnes,
       tonnes_p90: transferP90Tonnes,
       mean_t_ha: round(transferP50Tonnes / plantedAreaHa, 2),
-      next_7d_marketable_tonnes: 21.8,
+      next_7d_marketable_tonnes: transferNext7dTonnes,
       high_risk_blocks: 68,
       provenance: {
         external_benchmark: true,
@@ -340,11 +450,12 @@ const truth = {
     },
     ratio_local_to_transfer: round(localBaseTonnes / transferP50Tonnes, 2),
     sanity_band: {
-      low_t_ha: 8,
-      high_t_ha: 18,
-      label: '8–18 t/ha provisional commercial fresh-chili band',
+      low_t_ha: Number(sanityCfg.low_t_ha),
+      typical_t_ha: Number(sanityCfg.typical_t_ha),
+      high_t_ha: Number(sanityCfg.high_t_ha),
+      label: String(sanityCfg.label),
       citation_status: 'needs source',
-      note: 'Placeholder sanity range pending cited Cambodia/Mekong commercial Red Sky 86 F1 trial or extension literature.',
+      note: String(sanityCfg.note),
     },
     reconciled: {
       method_rule: 'Equal-weight (50/50) log-space geometric mean for P50; P10–P90 widened to cover the union of both methods until ≥30 Stage 8 weigh-ins arrive.',
@@ -354,6 +465,7 @@ const truth = {
       p50_mean_t_ha: round(reconciledP50 / plantedAreaHa, 2),
       p10_mean_t_ha: round(reconciledP10 / plantedAreaHa, 2),
       p90_mean_t_ha: round(reconciledP90 / plantedAreaHa, 2),
+      next_7d_marketable_tonnes: reconciledNext7dTonnes,
       spread_factor: round(reconciledP90 / reconciledP10, 2),
       local_weight: localWeight,
       transfer_weight: transferWeight,
@@ -361,7 +473,7 @@ const truth = {
     likely_causes: [
       {
         factor: 'Plant density & scaling multiplier',
-        local_assumption: '48,000 plants/ha × 0.23–0.77 kg/plant (double-row commercial target)',
+        local_assumption: `${Number(astroCfg.densities_plants_per_ha['Double Row']).toLocaleString('en-US')} plants/ha × 0.23–0.77 kg/plant (double-row commercial target)`,
         transfer_assumption: 'Direct t/ha regression transferred from WorldVeg multi-genotype plots (unknown density match)',
         impact_direction: 'local_higher',
         estimated_share_note: 'Major driver: effective plant stand vs research plot spacing changes t/ha linearly.',
@@ -421,5 +533,7 @@ fs.writeFileSync(outPath, JSON.stringify(truth, null, 2) + '\n', 'utf8');
 console.log(`Generated ${path.relative(ROOT, outPath)}`);
 console.log(`  data_hash: ${truth.data_hash} | git: ${truth.pipeline_git_sha}`);
 console.log(`  planted: ${plantedBlocks}/${mappedBlocks} blocks | area: ${plantedAreaHa} ha (idle: ${idleAreaHa} ha)`);
+console.log(`  dq: ${truth.data_quality.raw_rows_scanned} rows | ${truth.data_quality.raw_cells_scanned} cells | ${truth.data_quality.anomalies_repaired} repaired (${truth.data_quality.date_formula_repairs} formula bugs)`);
 console.log(`  local: ${localBaseTonnes} t (${truth.reconciliation.local_method.mean_t_ha} t/ha) | transfer: ${transferP50Tonnes} t (${truth.reconciliation.transfer_method.mean_t_ha} t/ha) | ratio: ${truth.reconciliation.ratio_local_to_transfer}x`);
-console.log(`  reconciled: P50 ${reconciledP50} t | P10–P90 ${reconciledP10}–${reconciledP90} t`);
+console.log(`  reconciled: P50 ${reconciledP50} t | P10–P90 ${reconciledP10}–${reconciledP90} t | next7d: ${reconciledNext7dTonnes} t`);
+console.log(`  cashflow(P50): net $${truth.reconciliation.cashflow_impact.reconciled_envelope.P50.net_cashflow_usd} | P10 $${truth.reconciliation.cashflow_impact.reconciled_envelope.P10.net_cashflow_usd} | P90 $${truth.reconciliation.cashflow_impact.reconciled_envelope.P90.net_cashflow_usd}`);

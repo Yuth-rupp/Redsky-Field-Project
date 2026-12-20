@@ -1,0 +1,373 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-20T16:48:21.437605+00:00",
+  "data_hash": "c7118d4951ad5cb8",
+  "n_samples": 67,
+  "fruits_to_t_ha_factor": 1.2871,
+  "beats_lozo_baselines": false,
+  "beats_week_baseline": true,
+  "worldveg_status": {
+    "generated_at": "2026-12-20T16:47:21.595429+00:00",
+    "worldveg_dir": "/home/antigravity/Yuth-rupp/Redsky-Field-Project/data/raw/worldveg",
+    "worldveg_raw_csv_present": false,
+    "external_benchmark": true,
+    "status": "missing_raw_data",
+    "message": "WorldVeg raw CSV files not found in /home/antigravity/Yuth-rupp/Redsky-Field-Project/data/raw/worldveg. Models 1, 2, and 3 remain flagged as external_benchmark=true (External benchmark (not reproduced here)). No synthetic data generated.",
+    "files": [],
+    "models": {}
+  },
+  "metrics": {
+    "lozo": {
+      "dummy_mean": {
+        "r2": -0.233,
+        "r2_ci95": [
+          -0.349,
+          -0.198
+        ],
+        "mae": 7.43,
+        "mae_ci95": [
+          6.22,
+          8.64
+        ],
+        "rmse": 9.04,
+        "rmse_ci95": [
+          7.64,
+          10.48
+        ],
+        "bias": 0.22,
+        "bias_ci95": [
+          -1.96,
+          2.57
+        ],
+        "within_15_pct": 22.4,
+        "within_15_pct_ci95": [
+          13.4,
+          32.8
+        ],
+        "within_1_5_t_ha_pct": 9.0,
+        "within_1_5_t_ha_pct_ci95": [
+          3.0,
+          16.4
+        ]
+      },
+      "dummy_median": {
+        "r2": -0.212,
+        "r2_ci95": [
+          -0.335,
+          -0.176
+        ],
+        "mae": 7.35,
+        "mae_ci95": [
+          6.14,
+          8.54
+        ],
+        "rmse": 8.97,
+        "rmse_ci95": [
+          7.54,
+          10.43
+        ],
+        "bias": 0.91,
+        "bias_ci95": [
+          -1.23,
+          3.23
+        ],
+        "within_15_pct": 22.4,
+        "within_15_pct_ci95": [
+          13.4,
+          32.8
+        ],
+        "within_1_5_t_ha_pct": 7.5,
+        "within_1_5_t_ha_pct_ci95": [
+          1.5,
+          14.9
+        ]
+      },
+      "zone_mean": {
+        "r2": -0.233,
+        "r2_ci95": [
+          -0.349,
+          -0.198
+        ],
+        "mae": 7.43,
+        "mae_ci95": [
+          6.22,
+          8.64
+        ],
+        "rmse": 9.04,
+        "rmse_ci95": [
+          7.64,
+          10.48
+        ],
+        "bias": 0.22,
+        "bias_ci95": [
+          -1.96,
+          2.57
+        ],
+        "within_15_pct": 22.4,
+        "within_15_pct_ci95": [
+          13.4,
+          32.8
+        ],
+        "within_1_5_t_ha_pct": 9.0,
+        "within_1_5_t_ha_pct_ci95": [
+          3.0,
+          16.4
+        ]
+      },
+      "extra_trees_nodate": {
+        "r2": -0.488,
+        "r2_ci95": [
+          -0.783,
+          -0.308
+        ],
+        "mae": 7.71,
+        "mae_ci95": [
+          6.24,
+          9.15
+        ],
+        "rmse": 9.94,
+        "rmse_ci95": [
+          8.23,
+          11.5
+        ],
+        "bias": 0.3,
+        "bias_ci95": [
+          -2.09,
+          2.75
+        ],
+        "within_15_pct": 26.9,
+        "within_15_pct_ci95": [
+          16.4,
+          37.3
+        ],
+        "within_1_5_t_ha_pct": 17.9,
+        "within_1_5_t_ha_pct_ci95": [
+          9.0,
+          28.4
+        ]
+      },
+      "extra_trees_with_doy": {
+        "r2": -0.75,
+        "r2_ci95": [
+          -1.121,
+          -0.512
+        ],
+        "mae": 8.33,
+        "mae_ci95": [
+          6.69,
+          9.83
+        ],
+        "rmse": 10.77,
+        "rmse_ci95": [
+          8.92,
+          12.29
+        ],
+        "bias": 0.69,
+        "bias_ci95": [
+          -2.08,
+          3.44
+        ],
+        "within_15_pct": 25.4,
+        "within_15_pct_ci95": [
+          16.4,
+          35.8
+        ],
+        "within_1_5_t_ha_pct": 13.4,
+        "within_1_5_t_ha_pct_ci95": [
+          6.0,
+          22.4
+        ]
+      }
+    },
+    "planting_week_cv": {
+      "dummy_mean": {
+        "r2": -0.063,
+        "r2_ci95": [
+          -0.158,
+          -0.038
+        ],
+        "mae": 6.91,
+        "mae_ci95": [
+          5.76,
+          8.05
+        ],
+        "rmse": 8.39,
+        "rmse_ci95": [
+          7.06,
+          9.76
+        ],
+        "bias": -0.0,
+        "bias_ci95": [
+          -2.01,
+          2.14
+        ],
+        "within_15_pct": 17.9,
+        "within_15_pct_ci95": [
+          9.0,
+          26.9
+        ],
+        "within_1_5_t_ha_pct": 11.9,
+        "within_1_5_t_ha_pct_ci95": [
+          4.5,
+          19.4
+        ]
+      },
+      "extra_trees_nodate": {
+        "r2": -0.12,
+        "r2_ci95": [
+          -0.376,
+          0.063
+        ],
+        "mae": 6.66,
+        "mae_ci95": [
+          5.37,
+          8.02
+        ],
+        "rmse": 8.62,
+        "rmse_ci95": [
+          7.05,
+          10.04
+        ],
+        "bias": -0.45,
+        "bias_ci95": [
+          -2.44,
+          1.64
+        ],
+        "within_15_pct": 29.9,
+        "within_15_pct_ci95": [
+          19.4,
+          41.8
+        ],
+        "within_1_5_t_ha_pct": 13.4,
+        "within_1_5_t_ha_pct_ci95": [
+          6.0,
+          22.4
+        ]
+      },
+      "extra_trees_with_doy": {
+        "r2": -0.067,
+        "r2_ci95": [
+          -0.325,
+          0.125
+        ],
+        "mae": 6.48,
+        "mae_ci95": [
+          5.2,
+          7.78
+        ],
+        "rmse": 8.41,
+        "rmse_ci95": [
+          6.8,
+          9.79
+        ],
+        "bias": -0.22,
+        "bias_ci95": [
+          -2.2,
+          1.86
+        ],
+        "within_15_pct": 31.3,
+        "within_15_pct_ci95": [
+          20.9,
+          43.3
+        ],
+        "within_1_5_t_ha_pct": 14.9,
+        "within_1_5_t_ha_pct_ci95": [
+          7.5,
+          23.9
+        ]
+      }
+    },
+    "repo_cv_rows": [
+      {
+        "id": "repo_cv_0",
+        "label": "Category A \u00b7 H1 Forecast",
+        "family": "ExtraTrees (+CV)",
+        "validation_scheme": "Legacy 5-Fold KFold (cv_metrics.csv)",
+        "n_samples": 37,
+        "r2": 0.478,
+        "mae": 4.58,
+        "rmse": 5.72,
+        "unit": "fruits/plant",
+        "is_baseline": false,
+        "is_nowcast": false,
+        "external_benchmark": false,
+        "note": "Legacy random KFold including planting_doy; reproduced from data/processed/cv_metrics.csv."
+      },
+      {
+        "id": "repo_cv_1",
+        "label": "Category A \u00b7 H3 Nowcast",
+        "family": "Obs60 x ExtraTrees SFV",
+        "validation_scheme": "Legacy 5-Fold KFold (cv_metrics.csv)",
+        "n_samples": 22,
+        "r2": 0.9,
+        "mae": 3.36,
+        "rmse": 4.08,
+        "unit": "cm3/plant",
+        "is_baseline": false,
+        "is_nowcast": true,
+        "external_benchmark": false,
+        "note": "Uses observed 60-DAT fruit counts (mid-season nowcast \u2014 NOT an early forecast)."
+      },
+      {
+        "id": "repo_cv_2",
+        "label": "Category A \u00b7 H2 Forecast",
+        "family": "H1 ExtraTrees x ET SFV",
+        "validation_scheme": "Legacy 5-Fold KFold (cv_metrics.csv)",
+        "n_samples": 22,
+        "r2": 0.236,
+        "mae": 9.38,
+        "rmse": 11.29,
+        "unit": "cm3/plant",
+        "is_baseline": false,
+        "is_nowcast": false,
+        "external_benchmark": false,
+        "note": "Legacy random KFold including planting_doy; reproduced from data/processed/cv_metrics.csv."
+      },
+      {
+        "id": "repo_cv_3",
+        "label": "Category B \u00b7 H1 Forecast",
+        "family": "RandomForest (+CV)",
+        "validation_scheme": "Legacy 5-Fold KFold (cv_metrics.csv)",
+        "n_samples": 30,
+        "r2": 0.583,
+        "mae": 2.15,
+        "rmse": 3.28,
+        "unit": "fruits/plant",
+        "is_baseline": false,
+        "is_nowcast": false,
+        "external_benchmark": false,
+        "note": "Legacy random KFold including planting_doy; reproduced from data/processed/cv_metrics.csv."
+      },
+      {
+        "id": "repo_cv_4",
+        "label": "Category B \u00b7 H3 Nowcast",
+        "family": "Obs60 x RandomForest SFV",
+        "validation_scheme": "Legacy 5-Fold KFold (cv_metrics.csv)",
+        "n_samples": 23,
+        "r2": 0.995,
+        "mae": 0.41,
+        "rmse": 0.62,
+        "unit": "cm3/plant",
+        "is_baseline": false,
+        "is_nowcast": true,
+        "external_benchmark": false,
+        "note": "Uses observed 60-DAT fruit counts (mid-season nowcast \u2014 NOT an early forecast)."
+      },
+      {
+        "id": "repo_cv_5",
+        "label": "Category B \u00b7 H2 Forecast",
+        "family": "H1 RandomForest x RF SFV",
+        "validation_scheme": "Legacy 5-Fold KFold (cv_metrics.csv)",
+        "n_samples": 23,
+        "r2": 0.452,
+        "mae": 4.52,
+        "rmse": 6.64,
+        "unit": "cm3/plant",
+        "is_baseline": false,
+        "is_nowcast": false,
+        "external_benchmark": false,
+        "note": "Legacy random KFold including planting_doy; reproduced from data/processed/cv_metrics.csv."
+      }
+    ]
+  }
+}

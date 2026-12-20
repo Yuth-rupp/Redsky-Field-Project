@@ -63,6 +63,50 @@ describe('Phase 2 JSON forest & model card artifacts', () => {
     expect(out.oodWarnings.some((w) => w.severity === 'outside_range')).toBe(true);
     expect(out.zoneWarning).toContain('Z01');
   });
+
+  it('matches scikit-learn predictions within 1e-6 across all 200 parity samples', () => {
+    const forest = ForestArtifactSchema.parse(JSON.parse(fs.readFileSync(forestPath, 'utf8')));
+    const parityPath = path.resolve(process.cwd(), 'public/artifacts/models/parity_200.json');
+    const parity = JSON.parse(fs.readFileSync(parityPath, 'utf8')) as {
+      tolerance: number;
+      count: number;
+      samples: { input: Record<string, number>; sklearn_pred: number; sklearn_tree_std: number }[];
+    };
+
+    expect(parity.count).toBe(200);
+    expect(parity.samples).toHaveLength(200);
+    let maxDiff = 0;
+    for (const s of parity.samples) {
+      const pred = predictForest(forest, s.input);
+      const diff = Math.abs(pred.rawMean - s.sklearn_pred);
+      if (diff > maxDiff) maxDiff = diff;
+      expect(diff).toBeLessThan(1e-6);
+    }
+    expect(maxDiff).toBeLessThan(1e-6);
+  });
+
+  it('ships manifest.json, metrics.json, calibration.json, learning_curve.json, and feature_importance.json', () => {
+    const artifactsDir = path.resolve(process.cwd(), 'public/artifacts');
+    const required = [
+      'manifest.json',
+      'metrics.json',
+      'calibration.json',
+      'learning_curve.json',
+      'feature_importance.json',
+      'models/dnty_et_nodate.json',
+      'models/parity_200.json',
+    ];
+    for (const rel of required) {
+      expect(fs.existsSync(path.join(artifactsDir, rel))).toBe(true);
+    }
+    const manifest = JSON.parse(fs.readFileSync(path.join(artifactsDir, 'manifest.json'), 'utf8'));
+    expect(manifest.manifest_hash).toHaveLength(16);
+    expect(manifest.worldveg_external_benchmark).toBe(true);
+
+    const lc = JSON.parse(fs.readFileSync(path.join(artifactsDir, 'learning_curve.json'), 'utf8'));
+    expect(lc.retraining_threshold_blocks).toBe(30);
+    expect(lc.points.length).toBeGreaterThanOrEqual(4);
+  });
 });
 
 describe('pure forest helpers', () => {

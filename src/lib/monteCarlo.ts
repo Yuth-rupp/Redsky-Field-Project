@@ -23,18 +23,28 @@ export interface MonteCarloInput {
   priceSigma: number;
   /** Yield-price correlation (typically negative -0.25 from market oversupply). */
   yieldPriceCorr: number;
+  /** Optional yield-cull correlation (e.g., -0.15; stress hits both yield and quality). */
+  yieldCullCorr?: number;
+  /** Optional cost-FX correlation (e.g., 0.20). */
+  inputFxCorr?: number;
   /** Cost inflation sigma (e.g., 0.08). */
   costSigma: number;
   /** Cull/pest extra loss absolute sigma (e.g., 0.04). */
   cullSigma: number;
   /** USD -> KHR reference FX rate. */
   fxKhrPerUsd: number;
+  /** Opening treasury cash reserve for monthly drawdown tracking (defaults to $250k). */
+  openingCashUsd?: number;
   /** Optional floor-price hedge coverage (0..1) and floor price ($/kg). */
   hedgeCoveragePct?: number;
   hedgeFloorUsdKg?: number;
 }
 
 export const DEFAULT_MONTE_CARLO_FX_KHR = 4080;
+
+// Normalized 10-month seasonal timing profile (sums to 1.0) matching Red Sky 86 staggered planting/harvest cycle
+const MONTHLY_REV_SHARES = [0, 0, 0.03, 0.08, 0.15, 0.22, 0.22, 0.16, 0.10, 0.04];
+const MONTHLY_COST_SHARES = [0.14, 0.14, 0.13, 0.12, 0.11, 0.10, 0.09, 0.07, 0.06, 0.04];
 
 export interface HistogramBin {
   binStartUsd: number;
@@ -81,11 +91,15 @@ export interface MonteCarloResult {
   p90Khr: number;
   cvar10Usd: number;
   probLossPct: number;
+  probNegativeCashAnyMonthPct: number;
+  p5CashLowPointUsd: number;
+  requiredWorkingCapitalBufferUsd: number;
   probRoiAbove25Pct: number;
   breakEvenPriceUsdKg: number;
   breakEvenYieldTHa: number;
   hedgedProbLossPct: number | null;
   hedgedCvar10Usd: number | null;
+  topVarianceDrivers: string[];
   histogram: HistogramBin[];
   tornado: TornadoBar[];
   breakEvenSurface: BreakEvenCell[];
@@ -99,6 +113,11 @@ export interface AssumptionRecord {
   parameter: string;
   value: string;
   status: 'Verified Local' | 'DSSA Lab' | 'Market Ref' | 'Provisional';
+  source: string;
+  date: string;
+  owner: string;
+  confidence: 'High' | 'Medium' | 'Low';
+  needsSource: boolean;
   sourceNote: string;
 }
 
@@ -146,6 +165,11 @@ export function runMonteCarloSimulation(input: MonteCarloInput): MonteCarloResul
   const rng = mulberry32(input.seed || 862026);
   const corr = Math.max(-0.85, Math.min(0.85, input.yieldPriceCorr));
   const corrComp = Math.sqrt(1 - corr * corr);
+  const corrCull = Math.max(-0.85, Math.min(0.85, input.yieldCullCorr ?? -0.15));
+  const corrCullComp = Math.sqrt(1 - corrCull * corrCull);
+  const corrFx = Math.max(-0.85, Math.min(0.85, input.inputFxCorr ?? 0.2));
+  const corrFxComp = Math.sqrt(1 - corrFx * corrFx);
+  const openingCash = input.openingCashUsd ?? 250000;
 
   const salableBaseKg = Math.max(1, input.baseGrossTonnes * 1000 * (1 - input.baseCullFrac));
   const baseRevUsd = salableBaseKg * input.basePriceUsdKg;
@@ -153,6 +177,7 @@ export function runMonteCarloSimulation(input: MonteCarloInput): MonteCarloResul
 
   const netResults = new Float64Array(n);
   const hedgedResults = new Float64Array(n);
+  const minCashResults = new Float64Array(n);
   const useHedge =
     typeof input.hedgeCoveragePct === 'number' &&
     input.hedgeCoveragePct > 0 &&
@@ -163,31 +188,47 @@ export function runMonteCarloSimulation(input: MonteCarloInput): MonteCarloResul
 
   let sum = 0;
   let lossCount = 0;
+  let negMonthCount = 0;
   let roi25Count = 0;
   let hedgedLossCount = 0;
 
   for (let i = 0; i < n; i++) {
     const [z1, z2] = gaussianPair(rng);
     const [z3, z4] = gaussianPair(rng);
+    const [z5] = gaussianPair(rng);
 
     const zYield = z1;
     const zPrice = corr * z1 + corrComp * z2;
+    const zCull = corrCull * z1 + corrCullComp * z4;
+    const zCost = corrFx * z5 + corrFxComp * z3;
 
-    // Truncated multiplicative factors to avoid negative yields/prices
     const yieldMult = Math.max(0.25, Math.min(2.1, 1 + input.yieldSigma * zYield));
     const priceMult = Math.max(0.4, Math.min(1.9, 1 + input.priceSigma * zPrice));
-    const costMult = Math.max(0.75, Math.min(1.5, 1 + input.costSigma * z3));
-    const cullFrac = Math.max(0.02, Math.min(0.45, input.baseCullFrac + input.cullSigma * z4));
+    const costMult = Math.max(0.75, Math.min(1.5, 1 + input.costSigma * zCost));
+    const cullFrac = Math.max(0.02, Math.min(0.45, input.baseCullFrac + input.cullSigma * zCull));
 
     const salableKg = input.baseGrossTonnes * 1000 * yieldMult * (1 - cullFrac);
     const priceKg = input.basePriceUsdKg * priceMult;
+    const revUsd = salableKg * priceKg;
     const costUsd = input.baseTotalCostUsd * costMult;
-    const netUsd = salableKg * priceKg - costUsd;
+    const netUsd = revUsd - costUsd;
 
     netResults[i] = netUsd;
     sum += netUsd;
     if (netUsd < 0) lossCount += 1;
     if (netUsd / Math.max(1, costUsd) >= 0.25) roi25Count += 1;
+
+    // 10-month liquidity path tracking for negative cash & working-capital trough
+    let cash = openingCash;
+    let minCash = openingCash;
+    let wentNegative = false;
+    for (let m = 0; m < 10; m++) {
+      cash += revUsd * MONTHLY_REV_SHARES[m] - costUsd * MONTHLY_COST_SHARES[m];
+      if (cash < minCash) minCash = cash;
+      if (cash < 0) wentNegative = true;
+    }
+    minCashResults[i] = minCash;
+    if (wentNegative) negMonthCount += 1;
 
     if (useHedge) {
       const effectivePrice = hedgeCov * Math.max(priceKg, hedgeFloor) + (1 - hedgeCov) * priceKg;
@@ -206,6 +247,10 @@ export function runMonteCarloSimulation(input: MonteCarloInput): MonteCarloResul
   const stdNetUsd = Math.sqrt(varSum / n);
 
   const sorted = Float64Array.from(netResults).sort();
+  const sortedMinCash = Float64Array.from(minCashResults).sort();
+  const p5CashLowPointUsd = Math.round(percentile(sortedMinCash, 0.05));
+  const requiredWorkingCapitalBufferUsd = Math.max(0, Math.ceil(-p5CashLowPointUsd / 5000) * 5000);
+
   const cvarCutoff = Math.max(1, Math.floor(n * 0.1));
   let tailSum = 0;
   for (let i = 0; i < cvarCutoff; i++) tailSum += sorted[i];
@@ -243,69 +288,65 @@ export function runMonteCarloSimulation(input: MonteCarloInput): MonteCarloResul
     };
   });
 
-  // One-at-a-time Tornado sensitivity (±1.28σ ~ P10/P90 swing on each driver)
-  const k = 1.28;
-  const evalNet = (
-    yMult: number,
-    pMult: number,
-    cull: number,
-    costUsd: number
-  ) =>
+  // One-at-a-time ±20% Tornado sensitivity (Phase 4 requirement)
+  const evalNet = (yMult: number, pMult: number, cull: number, costUsd: number) =>
     input.baseGrossTonnes * 1000 * yMult * (1 - cull) * (input.basePriceUsdKg * pMult) - costUsd;
 
   const rawTornado: TornadoBar[] = [
     {
-      driver: 'Harvest Yield (t/ha)',
-      lowLabel: `${Math.round(-input.yieldSigma * k * 100)}%`,
-      highLabel: `+${Math.round(input.yieldSigma * k * 100)}%`,
-      lowDeltaUsd: Math.round(evalNet(Math.max(0.25, 1 - input.yieldSigma * k), 1, input.baseCullFrac, input.baseTotalCostUsd) - baseNetUsd),
-      highDeltaUsd: Math.round(evalNet(1 + input.yieldSigma * k, 1, input.baseCullFrac, input.baseTotalCostUsd) - baseNetUsd),
+      driver: 'Harvest Yield (±20%)',
+      lowLabel: '-20%',
+      highLabel: '+20%',
+      lowDeltaUsd: Math.round(evalNet(0.8, 1, input.baseCullFrac, input.baseTotalCostUsd) - baseNetUsd),
+      highDeltaUsd: Math.round(evalNet(1.2, 1, input.baseCullFrac, input.baseTotalCostUsd) - baseNetUsd),
       swingUsd: 0,
     },
     {
-      driver: 'Farm-Gate Price ($/kg)',
-      lowLabel: `$${(input.basePriceUsdKg * Math.max(0.4, 1 - input.priceSigma * k)).toFixed(2)}`,
-      highLabel: `$${(input.basePriceUsdKg * (1 + input.priceSigma * k)).toFixed(2)}`,
-      lowDeltaUsd: Math.round(evalNet(1, Math.max(0.4, 1 - input.priceSigma * k), input.baseCullFrac, input.baseTotalCostUsd) - baseNetUsd),
-      highDeltaUsd: Math.round(evalNet(1, 1 + input.priceSigma * k, input.baseCullFrac, input.baseTotalCostUsd) - baseNetUsd),
+      driver: 'Farm-Gate Price (±20%)',
+      lowLabel: `$${(input.basePriceUsdKg * 0.8).toFixed(2)}`,
+      highLabel: `$${(input.basePriceUsdKg * 1.2).toFixed(2)}`,
+      lowDeltaUsd: Math.round(evalNet(1, 0.8, input.baseCullFrac, input.baseTotalCostUsd) - baseNetUsd),
+      highDeltaUsd: Math.round(evalNet(1, 1.2, input.baseCullFrac, input.baseTotalCostUsd) - baseNetUsd),
       swingUsd: 0,
     },
     {
-      driver: 'Cull / Spoilage Rate',
-      lowLabel: `${Math.round((input.baseCullFrac + input.cullSigma * k) * 100)}%`,
-      highLabel: `${Math.round(Math.max(0.02, input.baseCullFrac - input.cullSigma * k) * 100)}%`,
-      lowDeltaUsd: Math.round(evalNet(1, 1, Math.min(0.45, input.baseCullFrac + input.cullSigma * k), input.baseTotalCostUsd) - baseNetUsd),
-      highDeltaUsd: Math.round(evalNet(1, 1, Math.max(0.02, input.baseCullFrac - input.cullSigma * k), input.baseTotalCostUsd) - baseNetUsd),
+      driver: 'Total OPEX (±20%)',
+      lowLabel: '+20%',
+      highLabel: '-20%',
+      lowDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * 1.2) - baseNetUsd),
+      highDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * 0.8) - baseNetUsd),
       swingUsd: 0,
     },
     {
-      driver: 'Input & Fuel Inflation',
-      lowLabel: '+12%',
-      highLabel: '-8%',
-      lowDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * (1 + input.inputCostShare * 0.12)) - baseNetUsd),
-      highDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * (1 - input.inputCostShare * 0.08)) - baseNetUsd),
+      driver: 'Input & Fuel (±20% share)',
+      lowLabel: '+20%',
+      highLabel: '-20%',
+      lowDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * (1 + input.inputCostShare * 0.2)) - baseNetUsd),
+      highDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * (1 - input.inputCostShare * 0.2)) - baseNetUsd),
       swingUsd: 0,
     },
     {
-      driver: 'Labor Wage Pressure',
-      lowLabel: '+15%',
-      highLabel: '-5%',
-      lowDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * (1 + input.laborCostShare * 0.15)) - baseNetUsd),
-      highDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * (1 - input.laborCostShare * 0.05)) - baseNetUsd),
+      driver: 'Labor Wages (±20% share)',
+      lowLabel: '+20%',
+      highLabel: '-20%',
+      lowDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * (1 + input.laborCostShare * 0.2)) - baseNetUsd),
+      highDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * (1 - input.laborCostShare * 0.2)) - baseNetUsd),
       swingUsd: 0,
     },
     {
-      driver: 'Total Cost Drift (±σ)',
-      lowLabel: `+${Math.round(input.costSigma * k * 100)}%`,
-      highLabel: `-${Math.round(input.costSigma * k * 100)}%`,
-      lowDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * (1 + input.costSigma * k)) - baseNetUsd),
-      highDeltaUsd: Math.round(evalNet(1, 1, input.baseCullFrac, input.baseTotalCostUsd * (1 - input.costSigma * k)) - baseNetUsd),
+      driver: 'Cull / Spoilage (±20% rel)',
+      lowLabel: `${Math.round(Math.min(0.45, input.baseCullFrac * 1.2) * 100)}%`,
+      highLabel: `${Math.round(Math.max(0.02, input.baseCullFrac * 0.8) * 100)}%`,
+      lowDeltaUsd: Math.round(evalNet(1, 1, Math.min(0.45, input.baseCullFrac * 1.2), input.baseTotalCostUsd) - baseNetUsd),
+      highDeltaUsd: Math.round(evalNet(1, 1, Math.max(0.02, input.baseCullFrac * 0.8), input.baseTotalCostUsd) - baseNetUsd),
       swingUsd: 0,
     },
   ];
   const tornado = rawTornado
     .map((b) => ({ ...b, swingUsd: Math.abs(b.highDeltaUsd - b.lowDeltaUsd) }))
     .sort((a, b) => b.swingUsd - a.swingUsd);
+
+  const topVarianceDrivers = tornado.slice(0, 3).map((b) => b.driver);
 
   // Break-even Price × Yield 2D Surface
   const surfacePrices = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.15];
@@ -361,11 +402,15 @@ export function runMonteCarloSimulation(input: MonteCarloInput): MonteCarloResul
     p90Khr: Math.round(p90Usd * input.fxKhrPerUsd),
     cvar10Usd,
     probLossPct: Number(((lossCount / n) * 100).toFixed(1)),
+    probNegativeCashAnyMonthPct: Number(((negMonthCount / n) * 100).toFixed(1)),
+    p5CashLowPointUsd,
+    requiredWorkingCapitalBufferUsd,
     probRoiAbove25Pct: Number(((roi25Count / n) * 100).toFixed(1)),
     breakEvenPriceUsdKg,
     breakEvenYieldTHa,
     hedgedProbLossPct: useHedge ? Number(((hedgedLossCount / n) * 100).toFixed(1)) : null,
     hedgedCvar10Usd,
+    topVarianceDrivers,
     histogram,
     tornado,
     breakEvenSurface,
@@ -391,6 +436,11 @@ export function buildAssumptionRegister(args: {
       parameter: 'Planted Estate Area',
       value: `${args.plantedAreaHa.toFixed(2)} ha (98 / 113 blocks)`,
       status: 'Verified Local',
+      source: 'data/raw/field_qaqc/QA_QC-Management_DNTY-UKMAC.xlsx',
+      date: '2026-10-18',
+      owner: 'GIS / Agronomy Lead',
+      confidence: 'High',
+      needsSource: false,
       sourceNote: 'Reconciled Phase 1 truth.json block inventory (15 idle blocks = 13.27 ha).',
     },
     {
@@ -399,6 +449,11 @@ export function buildAssumptionRegister(args: {
       parameter: 'Yield Uncertainty Band (σ)',
       value: `±${Math.round(args.yieldSigma * 100)}% relative SD`,
       status: 'Provisional',
+      source: '',
+      date: '2026-10-18',
+      owner: 'ML / Data Science',
+      confidence: 'Low',
+      needsSource: true,
       sourceNote: 'Reflects cross-zone transfer spread before Stage 8 local packhouse weigh-ins.',
     },
     {
@@ -407,14 +462,24 @@ export function buildAssumptionRegister(args: {
       parameter: 'Blended Farm-Gate Price',
       value: `$${args.basePriceUsdKg.toFixed(2)} / kg`,
       status: 'Market Ref',
-      sourceNote: 'Weighted Grade A / Grade B fresh Red Sky 86 commercial realization.',
+      source: '',
+      date: '2026-10-01',
+      owner: 'Commercial Lead',
+      confidence: 'Low',
+      needsSource: true,
+      sourceNote: 'Weighted Grade A / Grade B fresh chili quote — primary buyer contract pending.',
     },
     {
       id: 'A-04',
       category: 'Market',
       parameter: 'Market Price Volatility (σ)',
-      value: `±${Math.round(args.priceSigma * 100)}% (ρ = −0.25 vs yield)`,
+      value: `±${Math.round(args.priceSigma * 100)}% (correlated vs yield)`,
       status: 'Provisional',
+      source: '',
+      date: '2026-10-01',
+      owner: 'Finance Lead',
+      confidence: 'Low',
+      needsSource: true,
       sourceNote: 'Negative correlation models regional supply gluts during peak harvest.',
     },
     {
@@ -423,6 +488,11 @@ export function buildAssumptionRegister(args: {
       parameter: 'Post-Harvest Cull / Spoilage',
       value: `${args.cullRatePct.toFixed(1)}%`,
       status: 'Provisional',
+      source: '',
+      date: '2026-10-01',
+      owner: 'Packhouse Lead',
+      confidence: 'Low',
+      needsSource: true,
       sourceNote: 'Replace with actual packhouse reject % once Stage 8 sorting begins.',
     },
     {
@@ -431,6 +501,11 @@ export function buildAssumptionRegister(args: {
       parameter: 'Total Season OPEX / ha',
       value: `$${Math.round(args.costPerHaUsd).toLocaleString()} / ha`,
       status: 'Market Ref',
+      source: '',
+      date: '2026-10-01',
+      owner: 'Operations Lead',
+      confidence: 'Low',
+      needsSource: true,
       sourceNote: 'Includes drip/mulch, fertilizer, crop protection, labor, and harvest logistics.',
     },
     {
@@ -439,6 +514,11 @@ export function buildAssumptionRegister(args: {
       parameter: 'Soil-Lab Input Savings',
       value: `$${Math.round(args.soilSavingsUsd).toLocaleString()}`,
       status: 'DSSA Lab',
+      source: 'data/raw/references/DSSA_Soil_Lab_Report.pdf',
+      date: '2026-09-01',
+      owner: 'Agronomy Lead',
+      confidence: 'Medium',
+      needsSource: false,
       sourceNote: 'RUPP Fields A1/A2 pH 7.11–7.16 & Bray-II P 155–173 ppm; verify outer zones.',
     },
     {
@@ -447,15 +527,25 @@ export function buildAssumptionRegister(args: {
       parameter: 'USD / KHR Exchange Rate',
       value: `${args.fxKhrPerUsd.toLocaleString()} KHR / USD`,
       status: 'Market Ref',
-      sourceNote: 'Reference mid-market rate for dual-currency Cambodian treasury reporting.',
+      source: '',
+      date: '2026-10-01',
+      owner: 'Treasury',
+      confidence: 'Medium',
+      needsSource: true,
+      sourceNote: 'Reference mid-market rate; attach NBC daily fixing for board filings.',
     },
     {
       id: 'A-09',
       category: 'Risk Model',
       parameter: 'Monte Carlo Simulation',
-      value: '10,000 seeded runs (CVaR @ 10%)',
+      value: '10,000 seeded runs (monthly liquidity + CVaR @ 10%)',
       status: 'Verified Local',
-      sourceNote: 'Deterministic Mulberry32 PRNG executed off-main-thread in a Web Worker.',
+      source: 'src/lib/monteCarlo.ts (Mulberry32 deterministic PRNG)',
+      date: '2026-12-20',
+      owner: 'Platform Engineering',
+      confidence: 'High',
+      needsSource: false,
+      sourceNote: 'Executed off-main-thread in a Web Worker with ±20% Tornado sensitivity.',
     },
   ];
 }
@@ -475,17 +565,15 @@ export function buildDecisionModules(args: {
 }): DecisionModuleCard[] {
   const { mc } = args;
   const recommendedCreditLine = Math.max(
-    0,
+    mc.requiredWorkingCapitalBufferUsd,
     Math.ceil((Math.abs(Math.min(0, args.minTreasuryCashUsd)) + Math.abs(Math.min(0, mc.cvar10Usd - mc.p50Usd)) * 0.25) / 5000) * 5000
   );
 
-  // Module 2: Idle-block expansion (15 reserve blocks, 13.27 ha)
   const idleCapexUsd = Math.round(args.idleAreaHa * args.costPerHaUsd);
   const idleExpectedRevUsd = Math.round(args.idleAreaHa * args.expectedYieldTHa * 1000 * 0.9 * args.basePriceUsdKg);
   const idleNetUsd = idleExpectedRevUsd - idleCapexUsd;
   const idleRoiPct = Math.round((idleNetUsd / Math.max(1, idleCapexUsd)) * 100);
 
-  // Module 3: Price hedge delta
   const hedgedDeltaProb =
     mc.hedgedProbLossPct !== null
       ? Number((mc.probLossPct - mc.hedgedProbLossPct).toFixed(1))
@@ -493,20 +581,19 @@ export function buildDecisionModules(args: {
   const hedgedCvarImprovement =
     mc.hedgedCvar10Usd !== null ? mc.hedgedCvar10Usd - mc.cvar10Usd : 0;
 
-  // Module 4: Lime & drainage remediation targeting heavy-clay/acid outer zones (~22 ha)
   const targetRemediationHa = 22;
-  const remediationCostUsd = targetRemediationHa * 280; // lime + raised-bed drainage clearing
-  const upliftTonnes = targetRemediationHa * 0.65; // +0.65 t/ha conservative recovery
+  const remediationCostUsd = targetRemediationHa * 280;
+  const upliftTonnes = targetRemediationHa * 0.65;
   const remediationGainUsd = Math.round(upliftTonnes * 1000 * args.basePriceUsdKg - remediationCostUsd);
 
   return [
     {
       id: 'working_capital',
       title: '1. Working Capital & Credit Line Sizing',
-      verdict: mc.probLossPct > 35 ? 'Conditional' : 'Recommended',
+      verdict: mc.probNegativeCashAnyMonthPct > 35 ? 'Conditional' : 'Recommended',
       headlineMetric: formatK(recommendedCreditLine),
-      summary: `Buffer facility recommended to cover ${args.workingCapitalTroughMonth} trough plus tail-risk drawdown.`,
-      detailLine: `Peak trough: ${formatK(args.minTreasuryCashUsd)} · CVaR (worst 10%): ${formatK(mc.cvar10Usd)}`,
+      summary: `Buffer covers ${args.workingCapitalTroughMonth} trough and 5th-percentile monthly cash low (${formatK(mc.p5CashLowPointUsd)}).`,
+      detailLine: `Neg-cash month prob: ${mc.probNegativeCashAnyMonthPct}% · CVaR (worst 10%): ${formatK(mc.cvar10Usd)}`,
     },
     {
       id: 'idle_expansion',
@@ -524,7 +611,7 @@ export function buildDecisionModules(args: {
       title: `3. Off-Taker Floor Hedge (${Math.round(args.hedgeCoveragePct * 100)}% @ $${args.hedgeFloorUsdKg.toFixed(2)}/kg)`,
       verdict: hedgedDeltaProb >= 2 ? 'Recommended' : 'Conditional',
       headlineMetric: `${hedgedDeltaProb >= 0 ? '-' : ''}${Math.abs(hedgedDeltaProb)} pp loss risk`,
-      summary: `Locking half the harvest at a $${args.hedgeFloorUsdKg.toFixed(2)}/kg floor protects downside during peak-pick gluts.`,
+      summary: `Locking harvest share at a $${args.hedgeFloorUsdKg.toFixed(2)}/kg floor protects downside during peak-pick gluts.`,
       detailLine: `Loss prob: ${mc.probLossPct}% → ${mc.hedgedProbLossPct ?? mc.probLossPct}% · Tail CVaR +${formatK(hedgedCvarImprovement)}`,
     },
     {

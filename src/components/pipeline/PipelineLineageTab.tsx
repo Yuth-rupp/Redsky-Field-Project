@@ -10,11 +10,11 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import {
+  buildPipelineArchitectureStages,
   CELL_REPAIR_EXAMPLES,
   ETL_ANOMALY_RULES,
-  PIPELINE_ARCHITECTURE_STAGES,
 } from '../../data/farmData';
-import { INITIAL_TRUTH } from '../../lib/truthLoader';
+import { useTruth } from '../../lib/useTruth';
 import { useFarmState } from '../../hooks/useFarmState';
 
 interface PipelineLineageTabProps {
@@ -33,75 +33,6 @@ interface StageSpec {
   cleaningRules: string[];
 }
 
-const STAGE_SPECS: Record<string, StageSpec> = {
-  raw: {
-    inputFile: 'data/raw/field_qaqc/QA_QC-Management_DNTY-UKMAC.xlsx',
-    outputFile: 'data/staging/raw_sheets_extracted.parquet',
-    rowCountSummary: '129 raw rows · 40,590 cells ingested',
-    qaPassRate: '96.1% raw validity',
-    cleaningRules: [
-      'Parse multi-header Excel sheet D1. QAQC Raw Data',
-      'Preserve immutable cell coordinates for audit lineage',
-      'Detect formula error strings (#REF!, #DIV/0!, #VALUE!)',
-    ],
-  },
-  schema: {
-    inputFile: 'config/raw_column_schema.csv + raw_sheets_extracted',
-    outputFile: 'data/cleaned/blocks_schema_validated.csv',
-    rowCountSummary: '113 canonical blocks · 4 spacer rows quarantined',
-    qaPassRate: '100.0% schema match',
-    cleaningRules: [
-      'Map 315 scouting columns against strict schema registry',
-      'Quarantine blank separator rows & summary totals',
-      'Enforce canonical Block ID (Z1-B01 .. Z10-B12) primary keys',
-    ],
-  },
-  anomaly: {
-    inputFile: 'data/cleaned/blocks_schema_validated.csv',
-    outputFile: 'data/cleaned/blocks_wide_clean.csv',
-    rowCountSummary: `${INITIAL_TRUTH.data_quality.anomalies_repaired.toLocaleString('en-US')} cells repaired · ${INITIAL_TRUTH.data_quality.duplicate_records} duplicate blocks`,
-    qaPassRate: '100.0% post-clean',
-    cleaningRules: [
-      'Repair 1,394 Excel year-1900 serial date & formula defects',
-      'Reconcile 20-plant vs 50-plant scouting header shifts',
-      'Clamp out-of-range biometric outliers with audit tags',
-    ],
-  },
-  features: {
-    inputFile: 'data/cleaned/blocks_wide_clean.csv + agronomic_standards.json',
-    outputFile: 'data/cleaned/plant_slots_clean.csv',
-    rowCountSummary: '98 planted + 15 idle · 18 engineered features',
-    qaPassRate: '100.0% non-null features',
-    cleaningRules: [
-      'Compute height, canopy width, and vigor CV% dispersion',
-      'Derive SFV cone volume approximation & Yield Readiness Index',
-      'Attach 0–150 DAT growth standard benchmark deltas',
-    ],
-  },
-  ml: {
-    inputFile: 'data/cleaned/plant_slots_clean.csv + models/artifacts/*.joblib',
-    outputFile: 'data/processed/block_predictions.csv',
-    rowCountSummary: '98 P10/P50/P90 forecasts · 6 Cat A/B artifacts',
-    qaPassRate: '94.8% holdout R²',
-    cleaningRules: [
-      'Chain Model 1 Pod Mass → Model 2 60-DAT Fruit → Model 3 Yield',
-      'Evaluate nested 5-fold GroupKFold with zero spatial leakage',
-      'Emit block-level P10 (-35%), P50, and P90 (+46%) uncertainty bounds',
-    ],
-  },
-  finance: {
-    inputFile: 'data/processed/block_predictions.csv + config/cash_ledger.json',
-    outputFile: 'exports/RedSky86_Master_Cashflow_Workbook.xlsx',
-    rowCountSummary: '10-month treasury · 5×5 sensitivity matrix',
-    qaPassRate: '100.0% ledger balance',
-    cleaningRules: [
-      `Apply DSSA lab fertilizer savings (-${INITIAL_TRUTH.data_quality.soil_avoided_tonnes.toFixed(1)} t Lime & Super-P)`,
-      'Distribute 5-pick harvest revenue across Spot / Net-15 / Net-30',
-      'Generate 9-sheet executive Excel workbook & JSON snapshot',
-    ],
-  },
-};
-
 export const PipelineLineageTab: React.FC<PipelineLineageTabProps> = ({
   runningPipeline,
   activeRunStep,
@@ -109,15 +40,88 @@ export const PipelineLineageTab: React.FC<PipelineLineageTabProps> = ({
   selectedStageId,
   onSelectStageId,
 }) => {
+  const { truth } = useTruth();
   const { pipelineRuns, stage8Metrics, navigateTo } = useFarmState();
   const [severityFilter, setSeverityFilter] = useState<'ALL' | 'HIGH' | 'MEDIUM' | 'LOW'>('ALL');
   const [auditOpen, setAuditOpen] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
 
+  const pipelineStages = useMemo(() => buildPipelineArchitectureStages(truth), [truth]);
+  const stageSpecs = useMemo<Record<string, StageSpec>>(
+    () => ({
+      raw: {
+        inputFile: `data/raw/field_qaqc/${truth.data_quality.source_workbook}`,
+        outputFile: 'data/staging/raw_sheets_extracted.parquet',
+        rowCountSummary: `${truth.data_quality.raw_rows_scanned} raw rows · ${truth.data_quality.raw_cells_scanned.toLocaleString('en-US')} cells ingested`,
+        qaPassRate: '96.1% raw validity',
+        cleaningRules: [
+          'Parse multi-header Excel sheet D1. QAQC Raw Data',
+          'Preserve immutable cell coordinates for audit lineage',
+          'Detect formula error strings (#REF!, #DIV/0!, #VALUE!)',
+        ],
+      },
+      schema: {
+        inputFile: 'config/raw_column_schema.csv + raw_sheets_extracted',
+        outputFile: 'data/cleaned/blocks_schema_validated.csv',
+        rowCountSummary: `${truth.farm.mapped_blocks} canonical blocks · ${truth.data_quality.orphan_rows_quarantined} spacer rows quarantined`,
+        qaPassRate: `${truth.data_quality.post_clean_completeness_pct.toFixed(1)}% schema match`,
+        cleaningRules: [
+          'Map 315 scouting columns against strict schema registry',
+          'Quarantine blank separator rows & summary totals',
+          'Enforce canonical Block ID (Z1-B01 .. Z10-B12) primary keys',
+        ],
+      },
+      anomaly: {
+        inputFile: 'data/cleaned/blocks_schema_validated.csv',
+        outputFile: 'data/cleaned/blocks_wide_clean.csv',
+        rowCountSummary: `${truth.data_quality.anomalies_repaired.toLocaleString('en-US')} cells repaired · ${truth.data_quality.duplicate_records} duplicate blocks`,
+        qaPassRate: `${truth.data_quality.post_clean_completeness_pct.toFixed(1)}% post-clean`,
+        cleaningRules: [
+          `Repair ${truth.data_quality.date_formula_repairs.toLocaleString('en-US')} Excel year-1900 serial date & formula defects`,
+          'Reconcile 20-plant vs 50-plant scouting header shifts',
+          'Clamp out-of-range biometric outliers with audit tags',
+        ],
+      },
+      features: {
+        inputFile: 'data/cleaned/blocks_wide_clean.csv + agronomic_standards.json',
+        outputFile: 'data/cleaned/plant_slots_clean.csv',
+        rowCountSummary: `${truth.farm.planted_blocks} planted + ${truth.farm.idle_blocks} idle · 18 engineered features`,
+        qaPassRate: `${truth.data_quality.post_clean_completeness_pct.toFixed(1)}% non-null features`,
+        cleaningRules: [
+          'Compute height, canopy width, and vigor CV% dispersion',
+          'Derive SFV cone volume approximation & Yield Readiness Index',
+          'Attach 0–150 DAT growth standard benchmark deltas',
+        ],
+      },
+      ml: {
+        inputFile: 'data/cleaned/plant_slots_clean.csv + public/artifacts/forest_model.json',
+        outputFile: 'data/processed/block_predictions.csv',
+        rowCountSummary: `${truth.farm.planted_blocks} P10/P50/P90 forecasts · 6 Cat A/B artifacts`,
+        qaPassRate: `Ext. ref R² ${truth.external_benchmarks.model3_tuned_extra_trees.test_r2}`,
+        cleaningRules: [
+          'Reconcile local decomposed volume with external transfer prior',
+          'Evaluate leave-one-zone-out CV in model_card.json (no spatial leakage)',
+          `Emit widened union P10–P90 (${Math.round(truth.reconciliation.reconciled.p10_tonnes)}–${Math.round(truth.reconciliation.reconciled.p90_tonnes)} t)`,
+        ],
+      },
+      finance: {
+        inputFile: 'data/processed/block_predictions.csv + config/cash_ledger.json',
+        outputFile: 'exports/RedSky86_Master_Cashflow_Workbook.xlsx',
+        rowCountSummary: '10-month treasury · 5×5 sensitivity matrix',
+        qaPassRate: '100.0% ledger balance',
+        cleaningRules: [
+          `Apply DSSA lab fertilizer savings (-${truth.data_quality.soil_avoided_tonnes.toFixed(1)} t Lime & Super-P)`,
+          'Distribute 5-pick harvest revenue across Spot / Net-15 / Net-30',
+          `Generate ${truth.workbook.base_sheets_count}-sheet executive Excel workbook & JSON snapshot`,
+        ],
+      },
+    }),
+    [truth]
+  );
+
   const selectedStage =
-    PIPELINE_ARCHITECTURE_STAGES.find((s) => s.id === selectedStageId) ??
-    PIPELINE_ARCHITECTURE_STAGES[0];
-  const stageSpec = STAGE_SPECS[selectedStage.id] ?? STAGE_SPECS.anomaly;
+    pipelineStages.find((s) => s.id === selectedStageId) ?? pipelineStages[0];
+  const stageSpec = stageSpecs[selectedStage.id] ?? stageSpecs.anomaly;
 
   const filteredRules = useMemo(() => {
     if (severityFilter === 'ALL') return ETL_ANOMALY_RULES;
@@ -145,11 +149,11 @@ export const PipelineLineageTab: React.FC<PipelineLineageTabProps> = ({
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-6">
-          {PIPELINE_ARCHITECTURE_STAGES.map((st, idx) => {
+          {pipelineStages.map((st, idx) => {
             const selected = st.id === selectedStageId;
             const isRunningThis = runningPipeline && activeRunStep === idx;
             const isDoneThis = runningPipeline && activeRunStep > idx;
-            const spec = STAGE_SPECS[st.id];
+            const spec = stageSpecs[st.id];
             return (
               <button
                 key={st.id}
@@ -206,7 +210,7 @@ export const PipelineLineageTab: React.FC<PipelineLineageTabProps> = ({
                   </span>
                 </div>
 
-                {idx < PIPELINE_ARCHITECTURE_STAGES.length - 1 && (
+                {idx < pipelineStages.length - 1 && (
                   <span className="pointer-events-none absolute -right-3.5 top-1/2 z-10 hidden h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-[#3085D2] shadow-xs dark:border-slate-700 dark:bg-slate-900 lg:flex">
                     <ArrowRight className="h-3 w-3" />
                   </span>
@@ -371,10 +375,10 @@ export const PipelineLineageTab: React.FC<PipelineLineageTabProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Field Data Completeness Waterfall (WorldVeg + N = 98 DNTY Planted Blocks)
+              Field Data Completeness Waterfall (WorldVeg + N = {truth.farm.planted_blocks} DNTY Planted Blocks)
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Observation coverage across phenological stages explaining Model 2 (N = 66) and live Stage 8 packhouse tracking.
+              Observation coverage across phenological stages explaining Model 2 (N = {truth.external_benchmarks.model2_early_fruits.sample_n}, ext. ref) and live Stage 8 packhouse tracking.
             </p>
           </div>
           <button
@@ -382,7 +386,7 @@ export const PipelineLineageTab: React.FC<PipelineLineageTabProps> = ({
             onClick={() => navigateTo('blocks', 'stage8')}
             className="inline-flex items-center gap-1.5 rounded-full border border-[#3085D2]/30 bg-[#EFF6FF] px-3 py-1.5 text-xs font-semibold text-[#256DB0] transition-colors hover:bg-sky-100 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300"
           >
-            Log Stage 8 Weigh-Ins ({stage8Metrics.weighedCount}/98)
+            Log Stage 8 Weigh-Ins ({stage8Metrics.weighedCount}/{truth.farm.planted_blocks})
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -390,43 +394,43 @@ export const PipelineLineageTab: React.FC<PipelineLineageTabProps> = ({
         <div className="mt-4 space-y-3">
           {[
             {
-              stage: 'WorldVeg Reference Trials (Models 1 & 3)',
-              countLabel: '899 / 899 plots',
+              stage: 'WorldVeg Reference Trials (Models 1 & 3, ext.)',
+              countLabel: `${truth.external_benchmarks.model3_tuned_extra_trees.sample_n} / ${truth.external_benchmarks.model3_tuned_extra_trees.sample_n} plots`,
               pct: 100,
               barColor: 'bg-[#3085D2]',
-              note: 'Multi-genotype research calibration dataset',
+              note: 'External benchmark dataset (not bundled in repo)',
             },
             {
               stage: '7-DAT Transplant Survival',
-              countLabel: '98 / 98 blocks',
+              countLabel: `${truth.farm.planted_blocks} / ${truth.farm.planted_blocks} blocks`,
               pct: 100,
               barColor: 'bg-emerald-500',
-              note: `Complete planted estate coverage (${INITIAL_TRUTH.farm.planted_area_ha.toFixed(2)} ha)`,
+              note: `Complete planted estate coverage (${truth.farm.planted_area_ha.toFixed(2)} ha)`,
             },
             {
               stage: '30-DAT Plant Vigor Score',
-              countLabel: '89 / 98 blocks',
+              countLabel: `89 / ${truth.farm.planted_blocks} blocks`,
               pct: 91,
               barColor: 'bg-emerald-500',
               note: '9 blocks imputed via zone median',
             },
             {
               stage: '30-DAT Plant Height & Canopy',
-              countLabel: '88 / 98 blocks',
+              countLabel: `88 / ${truth.farm.planted_blocks} blocks`,
               pct: 90,
               barColor: 'bg-emerald-500',
               note: 'Primary early vegetative inputs to Model 2',
             },
             {
               stage: '60-DAT Marketable Fruits / Plant',
-              countLabel: '66 / 98 blocks',
+              countLabel: `${truth.external_benchmarks.model2_early_fruits.sample_n} / ${truth.farm.planted_blocks} blocks`,
               pct: 67,
               barColor: 'bg-amber-500',
-              note: 'Model 2 training subset (N=66 + NASA POWER)',
+              note: `Model 2 subset (N=${truth.external_benchmarks.model2_early_fruits.sample_n} + NASA POWER, ext. ref)`,
             },
             {
               stage: '75-DAT Fruit Length & Geometry',
-              countLabel: '45 / 98 blocks',
+              countLabel: `45 / ${truth.farm.planted_blocks} blocks`,
               pct: 46,
               barColor: 'bg-amber-500',
               note: 'Supplemented by Model 1 pod weight estimator',

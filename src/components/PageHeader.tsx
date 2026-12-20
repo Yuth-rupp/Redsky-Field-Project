@@ -55,10 +55,26 @@ export function SubTabBar<T extends string>({
   onChange,
   rightSlot,
 }: SubTabBarProps<T>) {
+  const handleKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    if (tabs.length === 0) return;
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabs.length - 1;
+    if (nextIdx !== null) {
+      e.preventDefault();
+      onChange(tabs[nextIdx].id);
+      const container = e.currentTarget.parentElement;
+      const buttons = container?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+      buttons?.[nextIdx]?.focus();
+    }
+  };
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
       <div className="flex items-center gap-1 overflow-x-auto pb-px" role="tablist">
-        {tabs.map((tab) => {
+        {tabs.map((tab, idx) => {
           const active = tab.id === activeTab;
           return (
             <button
@@ -66,7 +82,9 @@ export function SubTabBar<T extends string>({
               type="button"
               role="tab"
               aria-selected={active}
+              tabIndex={active ? 0 : -1}
               onClick={() => onChange(tab.id)}
+              onKeyDown={(e) => handleKeyDown(e, idx)}
               className={`relative inline-flex shrink-0 items-center gap-2 whitespace-nowrap px-3.5 py-2.5 text-xs font-semibold transition-colors ${
                 active
                   ? 'text-[#0F172A] dark:text-white'

@@ -17,8 +17,8 @@ import {
   Crosshair,
   ShieldAlert,
 } from 'lucide-react';
-import { REALITY_CHECK_CAVEATS } from '../../data/scientificData';
-import { INITIAL_TRUTH } from '../../lib/truthLoader';
+import { buildRealityCheckCaveats } from '../../data/scientificData';
+import { useTruth } from '../../lib/useTruth';
 import { useFarmState } from '../../hooks/useFarmState';
 import type { DiagnosticPoint } from '../../utils/calculations';
 
@@ -73,6 +73,8 @@ const DiagnosticTooltip: React.FC<DiagnosticTooltipProps> = ({ active, payload }
 };
 
 export const RealityCheckTab: React.FC = () => {
+  const { truth } = useTruth();
+  const caveats = useMemo(() => buildRealityCheckCaveats(truth), [truth]);
   const {
     stage8Metrics,
     estateHeadlines,
@@ -139,7 +141,7 @@ export const RealityCheckTab: React.FC = () => {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Predicted vs. Actual Block Residual Diagnostic (98 Planted DNTY Blocks)
+              Predicted vs. Actual Block Residual Diagnostic ({truth.farm.planted_blocks} Planted DNTY Blocks)
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Out-of-fold block residual scatter against the 45° perfect-fit diagonal and ±10% tolerance envelope. Click any outlier to inspect block biometrics.
@@ -278,7 +280,7 @@ export const RealityCheckTab: React.FC = () => {
                 Scientific Reality Check — Honest Statistical Governance
               </h2>
               <p className="mt-1 max-w-3xl text-xs leading-relaxed text-amber-900/80 dark:text-amber-200/80">
-                High reported trial R² ({INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2} on external WorldVeg genotype holdout, not reproduced here) does not eliminate local field uncertainty. Until Stage 8 packhouse scale weights verify the {INITIAL_TRUTH.farm.planted_blocks} planted DNTY blocks, all financial and logistics plans should use the reconciled P10–P90 envelope ({Math.round(INITIAL_TRUTH.reconciliation.reconciled.p10_tonnes)}–{Math.round(INITIAL_TRUTH.reconciliation.reconciled.p90_tonnes)} t) rather than P50 alone.
+                High reported trial R² ({truth.external_benchmarks.model3_tuned_extra_trees.test_r2} on external WorldVeg genotype holdout, not reproduced here) does not eliminate local field uncertainty. Until Stage 8 packhouse scale weights verify the {truth.farm.planted_blocks} planted DNTY blocks, all financial and logistics plans should use the reconciled P10–P90 envelope ({Math.round(truth.reconciliation.reconciled.p10_tonnes)}–{Math.round(truth.reconciliation.reconciled.p90_tonnes)} t) rather than P50 alone.
               </p>
             </div>
           </div>
@@ -295,7 +297,7 @@ export const RealityCheckTab: React.FC = () => {
 
       {/* 5 Statistical Caveats */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {REALITY_CHECK_CAVEATS.map((c, idx) => (
+        {caveats.map((c, idx) => (
           <div
             key={c.id}
             className="rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-[#111827] dark:shadow-none"

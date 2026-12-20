@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -10,11 +10,15 @@ import {
   SlidersHorizontal,
   Sprout,
 } from 'lucide-react';
-import { Stage8VerificationTab } from '../components/blocks/Stage8VerificationTab';
 import { ExplainBanner } from '../components/ExplainBanner';
 import { KpiCard } from '../components/KpiCard';
 import { PageHeader, SubTabBar } from '../components/PageHeader';
-import { INITIAL_TRUTH } from '../lib/truthLoader';
+
+const Stage8VerificationTab = lazy(() =>
+  import('../components/blocks/Stage8VerificationTab').then((m) => ({ default: m.Stage8VerificationTab }))
+);
+import { useTranslation } from 'react-i18next';
+import { useTruth } from '../lib/useTruth';
 import { useFarmState } from '../hooks/useFarmState';
 import { downloadCsvFile } from '../utils/calculations';
 
@@ -23,6 +27,8 @@ type QuickFilter = 'planted' | 'harvest-ready' | 'high-risk' | 'underperforming'
 type SortField = 'id' | 'zone' | 'estimatedDat' | 'effectiveSurvivalPct' | 'yieldKgPerHa' | 'pestRiskScore';
 
 export const BlockExplorerView: React.FC = () => {
+  const { t } = useTranslation();
+  const { truth } = useTruth();
   const {
     enrichedBlocks,
     simulateAllIdle,
@@ -150,9 +156,9 @@ export const BlockExplorerView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Field Operations · 113 Mapped Blocks"
-        title="Blocks & Harvest"
-        subtitle={`Manage all ${INITIAL_TRUTH.farm.mapped_blocks} mapped blocks (${INITIAL_TRUTH.farm.planted_blocks} planted across ${INITIAL_TRUTH.farm.planted_area_ha.toFixed(2)} ha + ${INITIAL_TRUTH.farm.idle_blocks} unplanted pipeline) and verify Stage 8 packhouse scale weigh-ins.`}
+        eyebrow={`Field Operations · ${truth.farm.mapped_blocks} Mapped Blocks`}
+        title={t('nav.blocks', 'Blocks & Harvest')}
+        subtitle={`Manage all ${truth.farm.mapped_blocks} mapped blocks (${truth.farm.planted_blocks} planted across ${truth.farm.planted_area_ha.toFixed(2)} ha + ${truth.farm.idle_blocks} unplanted pipeline) and verify Stage 8 packhouse scale weigh-ins.`}
         actions={
           <>
             <button
@@ -175,7 +181,9 @@ export const BlockExplorerView: React.FC = () => {
                   }`}
                 >
                   <Sprout className="h-3.5 w-3.5" />
-                  {simulateAllIdle ? 'Simulating 15 Idle Blocks' : 'Simulate 15 Idle Blocks'}
+                  {simulateAllIdle
+                    ? `Simulating ${truth.farm.idle_blocks} Idle Blocks`
+                    : `Simulate ${truth.farm.idle_blocks} Idle Blocks`}
                 </button>
                 <button
                   type="button"
@@ -242,12 +250,12 @@ export const BlockExplorerView: React.FC = () => {
 
       <ExplainBanner
         title="Block Inventory & Stage 8 Calibration"
-        summary="Managing 98 planted + 15 idle blocks, live field overrides, and packhouse scale verification."
+        summary={`Managing ${truth.farm.planted_blocks} planted + ${truth.farm.idle_blocks} idle blocks, live field overrides, and packhouse scale verification.`}
         points={[
           {
-            label: '113 Mapped Estate Blocks',
+            label: `${truth.farm.mapped_blocks} Mapped Estate Blocks`,
             detail:
-              'Tracks 98 active Red Sky 86 F1 blocks (0.89 ha each) plus 15 unplanted reserve blocks that can be toggled into expansion simulations without altering raw baselines.',
+              `Tracks ${truth.farm.planted_blocks} active Red Sky 86 F1 blocks (${truth.farm.ha_per_block_exact.toFixed(4)} ha each) plus ${truth.farm.idle_blocks} unplanted reserve blocks that can be toggled into expansion simulations without altering raw baselines.`,
           },
           {
             label: 'Inline Overrides Propagation',
@@ -269,9 +277,9 @@ export const BlockExplorerView: React.FC = () => {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard
               label="Active Planted Footprint"
-              value={`${counts.planted} / 113`}
+              value={`${counts.planted} / ${truth.farm.mapped_blocks}`}
               statusLabel={`${estateHeadlines.plantedAreaHa} ha`}
-              contextLine="10 irrigation zones (Z01–Z10) · 15 unplanted reserve"
+              contextLine={`${truth.farm.zones_count} irrigation zones (Z01–Z${String(truth.farm.zones_count).padStart(2, '0')}) · ${truth.farm.idle_blocks} unplanted reserve`}
               tone="emerald"
             />
             <KpiCard
@@ -536,7 +544,9 @@ export const BlockExplorerView: React.FC = () => {
           </div>
         </div>
       ) : (
-        <Stage8VerificationTab />
+        <Suspense fallback={<div role="status" className="h-48 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/60" />}>
+          <Stage8VerificationTab />
+        </Suspense>
       )}
     </div>
   );

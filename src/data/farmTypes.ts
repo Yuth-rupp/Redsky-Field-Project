@@ -374,6 +374,8 @@ export interface EtlAnomalyRule {
   plainExplanation: string;
   technicalAction: string;
   exampleCells: string;
+  beforeExample?: string;
+  afterExample?: string;
 }
 
 export interface CellRepairExample {

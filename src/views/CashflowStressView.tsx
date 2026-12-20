@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   DollarSign,
   Download,
@@ -7,22 +7,32 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { CashLedgerTab } from '../components/cashflow/CashLedgerTab';
-import { MonteCarloRiskTab } from '../components/cashflow/MonteCarloRiskTab';
-import { ScenarioMatrixTab } from '../components/cashflow/ScenarioMatrixTab';
 import { StressSimulatorTab } from '../components/cashflow/StressSimulatorTab';
 import { ExplainBanner } from '../components/ExplainBanner';
 import { KpiCard } from '../components/KpiCard';
 import { PageHeader, SubTabBar } from '../components/PageHeader';
+
+const MonteCarloRiskTab = lazy(() =>
+  import('../components/cashflow/MonteCarloRiskTab').then((m) => ({ default: m.MonteCarloRiskTab }))
+);
+const ScenarioMatrixTab = lazy(() =>
+  import('../components/cashflow/ScenarioMatrixTab').then((m) => ({ default: m.ScenarioMatrixTab }))
+);
+const CashLedgerTab = lazy(() =>
+  import('../components/cashflow/CashLedgerTab').then((m) => ({ default: m.CashLedgerTab }))
+);
 import { PRODUCTION_MODELS, STRESS_SCENARIO_PRESETS } from '../data/farmData';
 import type { ConfidenceBand, StressPresetKey } from '../data/farmTypes';
+import { useTranslation } from 'react-i18next';
+import { useTruth } from '../lib/useTruth';
 import { useFarmState } from '../hooks/useFarmState';
 import { formatSignedUsd, formatUsd } from '../utils/calculations';
-import { exportMasterExcelWorkbook } from '../utils/xlsxExport';
 
 type CashflowTab = 'simulator' | 'montecarlo' | 'matrix' | 'ledger';
 
 export const CashflowStressView: React.FC = () => {
+  const { t: tr } = useTranslation();
+  const { truth } = useTruth();
   const {
     enrichedBlocks,
     zones,
@@ -67,20 +77,23 @@ export const CashflowStressView: React.FC = () => {
   };
 
   const handleExport = () => {
-    exportMasterExcelWorkbook({
-      blocks: enrichedBlocks,
-      zones,
-      cashflow,
-      models: PRODUCTION_MODELS,
-      cashLedger,
-      weather,
-      stress,
-      frozenForecasts: frozenBlockForecasts,
-      stage8WeighIns,
-    });
+    void import('../utils/xlsxExport').then(({ exportMasterExcelWorkbook }) =>
+      exportMasterExcelWorkbook({
+        blocks: enrichedBlocks,
+        zones,
+        cashflow,
+        models: PRODUCTION_MODELS,
+        cashLedger,
+        weather,
+        stress,
+        frozenForecasts: frozenBlockForecasts,
+        stage8WeighIns,
+        truth,
+      })
+    );
     addToast(
       'Financial Workbook Ready',
-      `Exported ${confidenceBand} stress-test cashflow & P10–P90 workbook.`,
+      `Exported ${confidenceBand} stress-test cashflow & P10–P90 workbook (${truth.workbook.base_sheets_count} sheets).`,
       'info'
     );
   };
@@ -89,7 +102,7 @@ export const CashflowStressView: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Treasury & Stress Engine · P10–P90"
-        title="Cashflow Stress"
+        title={tr('nav.cashflow', 'Cashflow Stress')}
         subtitle="Risk-adjusted P10 / P50 / P90 financial envelopes synced to farm-gate pricing, yield shocks, input inflation, and credit terms."
         actions={
           <>
@@ -261,7 +274,7 @@ export const CashflowStressView: React.FC = () => {
           {
             label: 'P10 / P50 / P90 Cash Envelopes',
             detail:
-              'Instead of a single deterministic profit number, treasury projections run across P10 (-35% cautious), P50 (median), and P90 (+46% optimistic) harvest scenarios.',
+              `Treasury projections run across the reconciled union envelope: P10 (${truth.reconciliation.reconciled.p10_tonnes.toLocaleString('en-US')} t), P50 (${truth.reconciliation.reconciled.p50_tonnes.toLocaleString('en-US')} t), and P90 (${truth.reconciliation.reconciled.p90_tonnes.toLocaleString('en-US')} t).`,
           },
           {
             label: 'Working Capital & Credit Terms',
@@ -271,16 +284,18 @@ export const CashflowStressView: React.FC = () => {
           {
             label: 'Break-Even & Soil Savings',
             detail:
-              'Displays exact farm-gate break-even price ($/kg), safety buffer ratio, and the +$39.7k input savings verified by DSSA lab soil testing.',
+              `Displays exact farm-gate break-even price ($/kg), safety buffer ratio, and the +${formatUsd(t.soilSavingsUsd, true)} input savings verified by DSSA lab soil testing.`,
           },
         ]}
         referenceNote="Presets: Compare Baseline, Optimal, El Niño Drought, and Price Crash side-by-side in Scenario Comparison."
       />
 
       {tab === 'simulator' && <StressSimulatorTab />}
-      {tab === 'montecarlo' && <MonteCarloRiskTab />}
-      {tab === 'matrix' && <ScenarioMatrixTab onOpenSimulator={() => setTab('simulator')} />}
-      {tab === 'ledger' && <CashLedgerTab />}
+      <Suspense fallback={<div role="status" className="h-48 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/60" />}>
+        {tab === 'montecarlo' && <MonteCarloRiskTab />}
+        {tab === 'matrix' && <ScenarioMatrixTab onOpenSimulator={() => setTab('simulator')} />}
+        {tab === 'ledger' && <CashLedgerTab />}
+      </Suspense>
     </div>
   );
 };

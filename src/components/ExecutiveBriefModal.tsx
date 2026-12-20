@@ -1,18 +1,25 @@
-import React, { useMemo } from 'react';
-import { Download, Printer, X } from 'lucide-react';
+import React, { useMemo, useRef } from 'react';
+import { AlertTriangle, Download, Printer, X } from 'lucide-react';
 import { PRODUCTION_MODELS } from '../data/farmData';
-import { REALITY_CHECK_CAVEATS, ZONE_P10_P90_FORECASTS } from '../data/scientificData';
 import {
+  buildRealityCheckCaveats,
+  buildZoneForecastsFromTruth,
+} from '../data/scientificData';
+import { BUNDLED_MODEL_CARD } from '../lib/forestLoader';
+import {
+  buildAssumptionRegister,
   buildDecisionModules,
   DEFAULT_MONTE_CARLO_FX_KHR,
   runMonteCarloSimulation,
 } from '../lib/monteCarlo';
-import { INITIAL_TRUTH } from '../lib/truthLoader';
+import { useTruth } from '../lib/useTruth';
 import { useFarmState } from '../hooks/useFarmState';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { formatSignedUsd, formatUsd } from '../utils/calculations';
-import { buildExecutiveBoardMarkdown, downloadMarkdownFile } from '../utils/xlsxExport';
+import { buildExecutiveBoardMarkdown, downloadMarkdownFile } from '../utils/briefExport';
 
 export const ExecutiveBriefModal: React.FC = () => {
+  const { truth } = useTruth();
   const {
     executiveBriefOpen,
     setExecutiveBriefOpen,
@@ -34,6 +41,13 @@ export const ExecutiveBriefModal: React.FC = () => {
     addToast,
   } = useFarmState();
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, executiveBriefOpen, () => setExecutiveBriefOpen(false));
+
+  const zoneForecasts = useMemo(() => buildZoneForecastsFromTruth(truth), [truth]);
+  const caveats = useMemo(() => buildRealityCheckCaveats(truth), [truth]);
+  const modelCard = BUNDLED_MODEL_CARD;
+
   const mcBrief = useMemo(() => {
     const t = cashflow.totals;
     return runMonteCarloSimulation({
@@ -52,17 +66,34 @@ export const ExecutiveBriefModal: React.FC = () => {
       costSigma: 0.08,
       cullSigma: 0.04,
       fxKhrPerUsd: DEFAULT_MONTE_CARLO_FX_KHR,
+      openingCashUsd: t.openingCashUsd,
       hedgeCoveragePct: 0.5,
       hedgeFloorUsdKg: 0.78,
     });
   }, [cashflow.totals, estateHeadlines.plantedAreaHa]);
+
+  const assumptions = useMemo(
+    () =>
+      buildAssumptionRegister({
+        plantedAreaHa: estateHeadlines.plantedAreaHa,
+        basePriceUsdKg: cashflow.totals.blendedGrossPriceKg,
+        costPerHaUsd: cashflow.totals.costPerHaUsd,
+        cullRatePct:
+          (cashflow.totals.cullTonnes / Math.max(1, cashflow.totals.grossHarvestTonnes)) * 100,
+        fxKhrPerUsd: DEFAULT_MONTE_CARLO_FX_KHR,
+        soilSavingsUsd: cashflow.totals.soilSavingsUsd,
+        yieldSigma: 0.28,
+        priceSigma: 0.16,
+      }),
+    [cashflow.totals, estateHeadlines.plantedAreaHa]
+  );
 
   const decisionBrief = useMemo(
     () =>
       buildDecisionModules({
         mc: mcBrief,
         idleBlocks: estateHeadlines.unplantedBlocks,
-        idleAreaHa: Number((estateHeadlines.unplantedBlocks * 0.885).toFixed(2)),
+        idleAreaHa: Number((estateHeadlines.unplantedBlocks * truth.farm.ha_per_block_exact).toFixed(2)),
         expectedYieldTHa: estateHeadlines.farmMeanTHa,
         costPerHaUsd: cashflow.totals.costPerHaUsd,
         basePriceUsdKg: cashflow.totals.blendedGrossPriceKg,
@@ -72,7 +103,7 @@ export const ExecutiveBriefModal: React.FC = () => {
         hedgeFloorUsdKg: 0.78,
         hedgeCoveragePct: 0.5,
       }),
-    [cashflow.totals, estateHeadlines.unplantedBlocks, mcBrief]
+    [cashflow.totals, estateHeadlines.farmMeanTHa, estateHeadlines.unplantedBlocks, mcBrief, truth.farm.ha_per_block_exact]
   );
 
   if (!executiveBriefOpen) return null;
@@ -87,6 +118,7 @@ export const ExecutiveBriefModal: React.FC = () => {
     stress,
     frozenForecasts: frozenBlockForecasts,
     stage8WeighIns,
+    truth,
   };
 
   const handleDownloadBriefMarkdown = () => {
@@ -112,6 +144,7 @@ export const ExecutiveBriefModal: React.FC = () => {
       onClick={() => setExecutiveBriefOpen(false)}
     >
       <div
+        ref={dialogRef}
         className="print-brief-sheet flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#111827]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
@@ -164,7 +197,7 @@ export const ExecutiveBriefModal: React.FC = () => {
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Generated {new Date().toLocaleDateString('en-US', { dateStyle: 'long' })} ·{' '}
                 {estateHeadlines.plantedAreaHa} ha Planted across 10 Zones ({estateHeadlines.plantedBlocks} /{' '}
-                {estateHeadlines.mappedBlocks} Blocks)
+                {estateHeadlines.mappedBlocks} Blocks) · hash {truth.data_hash}
               </p>
             </div>
             <div className="text-right text-[11px]">
@@ -227,13 +260,13 @@ export const ExecutiveBriefModal: React.FC = () => {
                 P10 / P50 / P90 Forecast &amp; Stage 8 Calibration
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                3-Model Chained Estate P50 forecast is{' '}
+                Reconciled Estate P50 forecast is{' '}
                 <strong>{estateHeadlines.p50Tonnes} t</strong> (
                 <strong>
                   {estateHeadlines.p10Tonnes}–{estateHeadlines.p90Tonnes} t
                 </strong>{' '}
-                P10–P90 band, {estateHeadlines.farmMeanTHa} t/ha mean) with Tuned Extra Trees Model 1 at{' '}
-                <strong>R² = {INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2}</strong> (ext. benchmark). Stage 8 packhouse verification:{' '}
+                widened P10–P90 union band, {estateHeadlines.farmMeanTHa} t/ha mean) blending Method A local decomposed ({truth.reconciliation.local_method.tonnes_base.toLocaleString('en-US')} t) and Method B external transfer prior ({truth.reconciliation.transfer_method.tonnes_p50.toLocaleString('en-US')} t; ext. benchmark R² ={' '}
+                <strong>{truth.external_benchmarks.model3_tuned_extra_trees.test_r2}</strong>, not reproduced here). Stage 8 packhouse verification:{' '}
                 <strong>
                   {stage8Metrics.weighedCount}/{stage8Metrics.totalPlanted} blocks
                 </strong>{' '}
@@ -252,11 +285,47 @@ export const ExecutiveBriefModal: React.FC = () => {
                 Harvest risk rated <strong>{weather.current.harvestRiskLevel}</strong> (
                 {weather.current.harvestRiskScore}/100, {rain7dMm} mm 7-day rain) at{' '}
                 {weather.current.tempC}°C / {weather.current.humidityPct}% RH. DSSA lab avoids{' '}
-                <strong>{INITIAL_TRUTH.data_quality.soil_avoided_tonnes.toFixed(1)} t</strong> excess Lime &amp; Super-P (
+                <strong>{truth.data_quality.soil_avoided_tonnes.toFixed(1)} t</strong> excess Lime &amp; Super-P (
                 <strong>+{formatUsd(cashflow.totals.soilSavingsUsd, true)}</strong>), while SoilGrids
                 flags outer-zone acidity (pH 5.7–5.8) and 31–36% clay drainage watch.
               </p>
             </div>
+          </div>
+
+          {/* Model Card Summary */}
+          <div className="print-break-avoid rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+            <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
+              Model Card Summary (Honest Reproducible Forecast · LOZO)
+            </h3>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
+              <div className="rounded-lg bg-white p-2 dark:bg-slate-800/60">
+                <div className="text-[10px] text-slate-500">LOZO ExtraTrees R²</div>
+                <div className="font-mono font-bold text-slate-900 dark:text-white">
+                  {modelCard.primary_metrics.r2_lozo}
+                </div>
+              </div>
+              <div className="rounded-lg bg-white p-2 dark:bg-slate-800/60">
+                <div className="text-[10px] text-slate-500">LOZO MAE (fruits/pl)</div>
+                <div className="font-mono font-bold text-slate-900 dark:text-white">
+                  {modelCard.primary_metrics.mae_lozo} vs {modelCard.primary_metrics.mae_global_mean_baseline}
+                </div>
+              </div>
+              <div className="rounded-lg bg-white p-2 dark:bg-slate-800/60">
+                <div className="text-[10px] text-slate-500">Conformal Coverage</div>
+                <div className="font-mono font-bold text-slate-900 dark:text-white">
+                  {modelCard.primary_metrics.empirical_p10_p90_coverage_pct}% (nom. 80%)
+                </div>
+              </div>
+              <div className="rounded-lg bg-white p-2 dark:bg-slate-800/60">
+                <div className="text-[10px] text-slate-500">Local Sample (Z3–Z10)</div>
+                <div className="font-mono font-bold text-slate-900 dark:text-white">
+                  n={modelCard.data_provenance.local_obs_60dat} ({modelCard.data_provenance.local_actual_harvest_weighed} weighed)
+                </div>
+              </div>
+            </div>
+            <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-400">
+              {modelCard.intended_use} External WorldVeg metrics are not reproduced in this repository.
+            </p>
           </div>
 
           {/* Monte Carlo Tail-Risk & Decision Verdicts */}
@@ -278,9 +347,9 @@ export const ExecutiveBriefModal: React.FC = () => {
                 </div>
               </div>
               <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800/60">
-                <div className="text-[10px] text-slate-500">P50 (KHR Ref)</div>
+                <div className="text-[10px] text-slate-500">Neg-Cash Month Prob</div>
                 <div className="font-mono font-semibold text-slate-900 dark:text-white">
-                  {(mcBrief.p50Khr / 1_000_000).toFixed(0)}M KHR
+                  {mcBrief.probNegativeCashAnyMonthPct}% (P5 low {formatUsd(mcBrief.p5CashLowPointUsd, true)})
                 </div>
               </div>
               <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800/60">
@@ -332,7 +401,7 @@ export const ExecutiveBriefModal: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {ZONE_P10_P90_FORECASTS.map((z) => (
+                  {zoneForecasts.map((z) => (
                     <tr key={z.zoneCode}>
                       <td className="px-3 py-1.5 font-mono font-semibold text-slate-900 dark:text-white">
                         {z.zoneCode}
@@ -362,13 +431,53 @@ export const ExecutiveBriefModal: React.FC = () => {
             </div>
           </div>
 
+          {/* Assumption Register (Printable) */}
+          <div className="print-break-avoid">
+            <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
+              Assumption Register ({assumptions.length} entries · {assumptions.filter((a) => a.needsSource).length} needs source)
+            </h3>
+            <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+              <table className="w-full text-left text-[10px]">
+                <thead className="bg-slate-50 text-[9px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-slate-900/70">
+                  <tr>
+                    <th className="px-2.5 py-1.5">ID</th>
+                    <th className="px-2.5 py-1.5">Parameter</th>
+                    <th className="px-2.5 py-1.5">Value</th>
+                    <th className="px-2.5 py-1.5">Source / Flag</th>
+                    <th className="px-2.5 py-1.5">Owner</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {assumptions.map((a) => (
+                    <tr key={a.id}>
+                      <td className="px-2.5 py-1 font-mono font-semibold text-slate-500">{a.id}</td>
+                      <td className="px-2.5 py-1 font-medium text-slate-800 dark:text-slate-200">{a.parameter}</td>
+                      <td className="px-2.5 py-1 font-mono text-[#3085D2]">{a.value}</td>
+                      <td className="px-2.5 py-1">
+                        {a.needsSource ? (
+                          <span className="inline-flex items-center gap-0.5 rounded-sm bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-300">
+                            <AlertTriangle className="h-2.5 w-2.5" />
+                            needs source
+                          </span>
+                        ) : (
+                          <span className="text-slate-600 dark:text-slate-300">{a.source}</span>
+                        )}
+                      </td>
+                      <td className="px-2.5 py-1 text-slate-500">{a.owner}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           {/* Scientific Caveats */}
           <div className="print-break-avoid rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
             <h3 className="text-xs font-semibold text-amber-950 dark:text-amber-200">
-              Scientific Reality Check &amp; Model Governance ({REALITY_CHECK_CAVEATS.length} Key Caveats)
+              Scientific Reality Check &amp; Model Governance ({caveats.length} Key Caveats)
             </h3>
             <ul className="mt-2 space-y-1 text-[11px] leading-relaxed text-amber-900/90 dark:text-amber-200/80">
-              {REALITY_CHECK_CAVEATS.slice(0, 3).map((c) => (
+              {caveats.slice(0, 3).map((c) => (
                 <li key={c.id}>
                   <strong>{c.title}:</strong> {c.mitigation}
                 </li>

@@ -48,3 +48,21 @@ Alongside MAE, RMSE, signed bias, and `±15%` hit rate, Stage 8 reports:
 - **Portable JSON backup**: Zod-validated `redsky86-stage8-backup-v1` export/restore shares weigh-ins, frozen snapshots, and hyperparameters without requiring a cloud server.
 - **Service Worker (`vite-plugin-pwa`)**: precaches app shell, bundled JSON artifacts, and fonts; caches Open-Meteo weather requests with `NetworkFirst` strategy (4s timeout) for intermittent rural connectivity in Pursat, Cambodia.
 - **Installability**: includes Web App Manifest (`RedSky 86`), standard `192×192` / `512×512` icons, safe-zone padded `maskable` icon, `180×180` PNG `apple-touch-icon`, in-app `PWAInstallButton`, and `OfflineIndicator` banner.
+
+## 6. Airplane-Mode Offline PWA Verification Steps
+
+Follow this checklist before field deployment to verify true offline readiness (no live backend required):
+
+1. **Build and serve the production PWA shell:**
+   ```bash
+   npm run build
+   npx vite preview --host 127.0.0.1 --port 4173
+   ```
+2. **Register the Service Worker online:** Open `http://127.0.0.1:4173` in Chrome/Edge, enter the platform, and confirm in **DevTools → Application → Service Workers** that the Workbox worker is `activated and is running`. Confirm **Application → IndexedDB** lists `redsky86_stage8_v1` with `weighins`, `frozen_snapshots`, and `meta`.
+3. **Lock a pre-harvest snapshot** under **Blocks & Harvest → Stage 8 Verification → Frozen Snapshots** so an integrity hash is stored locally before disconnecting.
+4. **Enable Airplane Mode / Offline:** In **DevTools → Network**, switch throttling to **Offline** (or toggle airplane mode on a mobile device). Confirm the offline indicator banner appears in **Field Mode** and the app remains interactive without error screens.
+5. **Log a packhouse weigh-in offline:** Open **Field Mode** (or **Stage 8 Verification**), enter a test weigh-in (e.g., block `A01`, actual kg, picker crew, grade), and save. Verify the record appears immediately in the Stage 8 list and shifts the zone Empirical Bayes multiplier and EWMA control chart.
+6. **Reload while still offline:** Hard-reload the page (`Ctrl+R` / pull-to-refresh). Confirm the app shell boots from the Workbox precache, the frozen snapshot hash is unchanged, and the offline weigh-in persists in `redsky86_stage8_v1`.
+7. **Reconnect & export:** Turn Offline mode back off, confirm the online banner clears, and export either **`weighins_for_retraining.csv`** (for `python3 ml/run_all.py`) or the Zod-validated JSON backup (`redsky86-stage8-backup-v1`).
+8. **Optional cloud sync:** When `VITE_FIREBASE_PROJECT_ID` and `VITE_FIREBASE_API_KEY` are configured, the `FirestoreStorageAdapter` in `src/services/storage.ts` syncs queued offline records automatically once connectivity returns.
+

@@ -21,8 +21,10 @@ import {
 } from '../lib/copilotTools';
 import { BUNDLED_MODEL_CARD } from '../lib/forestLoader';
 import { INITIAL_TRUTH } from '../lib/truthLoader';
+import type { TruthArtifact } from '../lib/truthSchema';
 
 export interface CopilotContextSnapshot {
+  truth?: TruthArtifact;
   activeWorkspace: string;
   selectedZone: number | null;
   confidenceBand: ConfidenceBand;
@@ -47,7 +49,7 @@ export interface CopilotContextSnapshot {
 export function buildCopilotToolContext(ctx: CopilotContextSnapshot): CopilotToolRuntimeContext {
   const t = ctx.cashflow.totals;
   return {
-    truth: INITIAL_TRUTH,
+    truth: ctx.truth ?? INITIAL_TRUTH,
     modelCard: BUNDLED_MODEL_CARD,
     activeWorkspace: ctx.activeWorkspace,
     selectedZone: ctx.selectedZone,

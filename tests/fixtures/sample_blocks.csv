@@ -1,0 +1,13 @@
+block_id,zone,category,status,planting_date,planting_doy,s2_survival_pct,height_cm_mean,canopy_avg_cm_mean,stem_diameter_mm_mean,branches_mean,vigor_score_mean,mkt_fruits_per_plant,obs_60dat
+A01,3,Category_A,planted,2026-07-01,182,92.0,36.5,28.4,11.2,4.1,4.2,18.0,true
+A02,3,Category_A,planted,2026-07-02,183,88.0,34.0,26.1,10.5,3.8,3.9,15.5,true
+A03,3,Category_A,planted,2026-07-05,186,95.0,39.2,30.0,12.1,4.5,4.5,21.0,true
+A04,3,Category_A,planted,2026-07-06,187,90.0,35.4,27.5,11.0,4.0,4.0,17.0,true
+A10,5,Category_A,planted,2026-07-12,193,86.0,32.8,25.0,10.1,3.6,3.7,14.0,true
+A11,5,Category_A,planted,2026-07-14,195,91.0,37.1,28.9,11.5,4.2,4.3,19.5,true
+A12,5,Category_A,planted,2026-07-15,196,84.0,31.2,24.2,9.8,3.4,3.5,12.5,true
+A13,5,Category_A,planted,2026-07-17,198,94.0,38.8,29.4,11.9,4.4,4.4,20.0,true
+B01,7,Category_B,planted,2026-07-22,203,89.0,33.5,26.8,10.8,3.9,4.0,16.5,true
+B02,7,Category_B,planted,2026-07-24,205,93.0,36.9,28.2,11.3,4.2,4.2,18.5,true
+B03,7,Category_B,planted,2026-07-26,207,87.0,32.0,25.3,10.2,3.7,3.8,14.5,true
+B04,7,Category_B,planted,2026-07-28,209,90.5,35.1,27.1,10.9,4.0,4.1,17.5,true

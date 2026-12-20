@@ -4,6 +4,7 @@ import { Layers, Map as MapIcon, RotateCcw, SlidersHorizontal } from 'lucide-rea
 import { AGRONOMIC_CONSTANTS, ZONE_GEO_POLYGONS } from '../data/farmData';
 import type { EnrichedBlock, ZoneMetrics } from '../data/farmTypes';
 import { useFarmState } from '../hooks/useFarmState';
+import { useTruth } from '../lib/useTruth';
 
 type MapDisplayMode = 'grid' | 'satellite' | 'dark';
 type ColorOverlay = 'yield' | 'pest' | 'dat';
@@ -54,6 +55,7 @@ function getBlockTileClass(b: EnrichedBlock, overlay: ColorOverlay): string {
 }
 
 export const FarmSpatialMap: React.FC = () => {
+  const { truth } = useTruth();
   const {
     zones,
     enrichedBlocks,
@@ -165,7 +167,7 @@ export const FarmSpatialMap: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-            10-Zone · 113-Block Spatial Farm Yield Map
+            {truth.farm.zones_count}-Zone · {truth.farm.mapped_blocks}-Block Spatial Farm Yield Map
           </h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Hover any tile for live yield &amp; risk telemetry. Click to open Inspector Drawer, or Shift-click to edit block overrides.

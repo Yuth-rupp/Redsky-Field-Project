@@ -397,4 +397,5 @@ from src.server.pg_api import router as pg_v1_router
 
 app.include_router(pg_v1_router)
 
-app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
+if WEB_DIR.exists():
+    app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")

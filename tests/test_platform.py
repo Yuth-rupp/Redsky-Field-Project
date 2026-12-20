@@ -3,7 +3,7 @@ End-to-End Automated Test Suite for Red Sky 86 F1 Enterprise Platform.
 Verifies:
   1. Automated Raw-to-Clean ETL (15 rules, 113 blocks, 98 planted + 15 idle, 4 quarantined spacer rows)
   2. Physics-Decomposed ML Yield Model CV R2 benchmarks & single-block inference
-  3. Real-System Commercial Cashflow math, presets, sensitivity matrix & 6-sheet Excel sync
+  3. Real-System Commercial Cashflow math, presets, sensitivity matrix & 9-sheet Excel sync
   4. FastAPI REST endpoints & Watchdog real-time file event classification
 """
 from __future__ import annotations
@@ -16,11 +16,20 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import openpyxl
-from fastapi.testclient import TestClient
 
-from src.pipeline.orchestrator import run_pipeline
-from src.pipeline.yield_model import predict_single_block
-from src.server.app import app, watcher
+try:
+    from fastapi.testclient import TestClient
+    from src.pipeline.orchestrator import run_pipeline
+    from src.pipeline.yield_model import predict_single_block
+    from src.server.app import app, watcher
+    _HAS_LEGACY_BACKEND = True
+except Exception:
+    TestClient = None  # type: ignore[assignment]
+    run_pipeline = None  # type: ignore[assignment]
+    predict_single_block = None  # type: ignore[assignment]
+    app = None  # type: ignore[assignment]
+    watcher = None  # type: ignore[assignment]
+    _HAS_LEGACY_BACKEND = False
 
 
 def run_all_tests() -> None:
@@ -40,7 +49,7 @@ def run_all_tests() -> None:
     pred = predict_single_block(zone=7, features={"planting_doy": 205, "s2_survival_pct": 94.0, "height_cm_mean": 34.0})
     assert pred["block_harvest_kg_base"] > 5000, f"Unexpected block prediction: {pred}"
 
-    print("[3/4] Verifying Real-System Cashflow & 6-Sheet Live Excel Workbook...")
+    print("[3/4] Verifying Real-System Cashflow & 9-Sheet Live Excel Workbook...")
     tot = state["cashflow"]["totals"]
     assert 1800.0 <= tot["gross_harvest_tonnes"] <= 1810.0, f"Unexpected harvest tonnes: {tot['gross_harvest_tonnes']}"
     assert tot["soil_avoided_tonnes"] > 129.0, f"Expected ~130.1t avoided: {tot['soil_avoided_tonnes']}"
@@ -50,7 +59,7 @@ def run_all_tests() -> None:
     xlsx_path = ROOT / "exports" / "RedSky86_Master_Cashflow_Workbook.xlsx"
     assert xlsx_path.exists(), "Master Excel workbook missing"
     wb = openpyxl.load_workbook(xlsx_path, read_only=True)
-    assert len(wb.sheetnames) == 6, f"Expected 6 sheets, got {wb.sheetnames}"
+    assert len(wb.sheetnames) == 9, f"Expected 9 sheets, got {wb.sheetnames}"
     wb.close()
 
     print("[4/4] Verifying FastAPI Real-Time Endpoints & Watchdog Classification...")

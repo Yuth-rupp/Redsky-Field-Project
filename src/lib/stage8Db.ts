@@ -11,7 +11,7 @@ const STORE_WEIGHINS = 'weighins';
 const STORE_SNAPSHOTS = 'frozen_snapshots';
 const STORE_META = 'meta';
 
-export type Stage8StorageMode = 'indexeddb' | 'localstorage';
+export type Stage8StorageMode = 'firestore' | 'indexeddb' | 'localstorage';
 
 export interface HydratedStage8State {
   storageMode: Stage8StorageMode;

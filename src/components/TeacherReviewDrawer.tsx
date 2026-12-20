@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -9,8 +9,9 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
-import { INITIAL_TRUTH } from '../lib/truthLoader';
+import { useTruth } from '../lib/useTruth';
 import { useFarmState } from '../hooks/useFarmState';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { formatUsd } from '../utils/calculations';
 
 interface ReviewStep {
@@ -29,6 +30,7 @@ interface ReviewStep {
 const STORAGE_KEY = 'rs86_teacher_review_checks';
 
 export const TeacherReviewDrawer: React.FC = () => {
+  const { truth } = useTruth();
   const {
     teacherGuideOpen,
     setTeacherGuideOpen,
@@ -36,11 +38,13 @@ export const TeacherReviewDrawer: React.FC = () => {
     setExecutiveBriefOpen,
     loadSampleStage8Batch,
     exportWorkspaceSnapshot,
-    estateHeadlines,
     cashflow,
     stage8Metrics,
     weather,
   } = useFarmState();
+
+  const drawerRef = useRef<HTMLElement>(null);
+  useFocusTrap(drawerRef, teacherGuideOpen, () => setTeacherGuideOpen(false));
 
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>(() => {
     try {
@@ -77,8 +81,8 @@ export const TeacherReviewDrawer: React.FC = () => {
       weight: 'Data Engineering · 20%',
       title: 'Field QA/QC Audit & Lineage Pipeline',
       plainSummary:
-        `Verifies how ${INITIAL_TRUTH.data_quality.raw_rows_scanned} raw agronomy workbook rows are normalized into ${INITIAL_TRUTH.farm.mapped_blocks} mapped DNTY estate blocks (${INITIAL_TRUTH.farm.planted_blocks} planted across ${INITIAL_TRUTH.farm.planted_area_ha.toFixed(2)} ha + ${INITIAL_TRUTH.farm.idle_blocks} idle reserve) with ${INITIAL_TRUTH.data_quality.anomalies_repaired.toLocaleString('en-US')} audited anomaly repairs and ${INITIAL_TRUTH.data_quality.duplicate_records} duplicates.`,
-      evidenceLine: `${INITIAL_TRUTH.data_quality.post_clean_completeness_pct.toFixed(1)}% post-clean completeness · ${INITIAL_TRUTH.data_quality.rules_count} validation rules · interactive CSV/Excel import`,
+        `Verifies how ${truth.data_quality.raw_rows_scanned} raw agronomy workbook rows are normalized into ${truth.farm.mapped_blocks} mapped DNTY estate blocks (${truth.farm.planted_blocks} planted across ${truth.farm.planted_area_ha.toFixed(2)} ha + ${truth.farm.idle_blocks} idle reserve) with ${truth.data_quality.anomalies_repaired.toLocaleString('en-US')} audited anomaly repairs and ${truth.data_quality.duplicate_records} duplicates.`,
+      evidenceLine: `${truth.data_quality.post_clean_completeness_pct.toFixed(1)}% post-clean completeness · ${truth.data_quality.rules_count} validation rules · interactive CSV/Excel import`,
       primaryLabel: 'Inspect 6-Stage Pipeline',
       onPrimary: () => jump(() => navigateTo('data', 'pipeline')),
       secondaryLabel: 'Data & Snapshots',
@@ -90,8 +94,8 @@ export const TeacherReviewDrawer: React.FC = () => {
       weight: 'Machine Learning · 25%',
       title: 'Forecast Reconciliation & 3-Model Uncertainty',
       plainSummary:
-        `Reconciles local decomposed volume (${INITIAL_TRUTH.reconciliation.local_method.tonnes_base.toLocaleString('en-US')} t) against the external WorldVeg transfer prior (${INITIAL_TRUTH.reconciliation.transfer_method.tonnes_p50} t; reported R² ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2}, CV R² ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.cv_r2} — external benchmark, not reproduced here).`,
-      evidenceLine: `Reconciled P50 ${INITIAL_TRUTH.reconciliation.reconciled.p50_tonnes.toLocaleString('en-US')} t (${INITIAL_TRUTH.reconciliation.reconciled.p10_tonnes.toLocaleString('en-US')}–${INITIAL_TRUTH.reconciliation.reconciled.p90_tonnes.toLocaleString('en-US')} t union band) · MAE ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.mae_kg_ha.toLocaleString('en-US')} kg/ha (ext. ref)`,
+        `Reconciles local decomposed volume (${truth.reconciliation.local_method.tonnes_base.toLocaleString('en-US')} t) against the external WorldVeg transfer prior (${truth.reconciliation.transfer_method.tonnes_p50} t; reported R² ${truth.external_benchmarks.model3_tuned_extra_trees.test_r2}, CV R² ${truth.external_benchmarks.model3_tuned_extra_trees.cv_r2} — external benchmark, not reproduced here).`,
+      evidenceLine: `Reconciled P50 ${truth.reconciliation.reconciled.p50_tonnes.toLocaleString('en-US')} t (${truth.reconciliation.reconciled.p10_tonnes.toLocaleString('en-US')}–${truth.reconciliation.reconciled.p90_tonnes.toLocaleString('en-US')} t union band) · MAE ${truth.external_benchmarks.model3_tuned_extra_trees.mae_kg_ha.toLocaleString('en-US')} kg/ha (ext. ref)`,
       primaryLabel: 'Forecast Reconciliation',
       onPrimary: () => jump(() => navigateTo('ml', 'reconciliation')),
       secondaryLabel: '8-Model Benchmarks',
@@ -103,7 +107,7 @@ export const TeacherReviewDrawer: React.FC = () => {
       weight: 'Agronomy & Spatial · 15%',
       title: 'DSSA Soil Lab, SoilGrids & Open-Meteo Risk',
       plainSummary:
-        `Contrasts inner-zone DSSA lab soil chemistry (avoiding ${INITIAL_TRUTH.data_quality.soil_avoided_tonnes.toFixed(1)} t of excess Lime & Super-P) against SoilGrids 250m outer-zone acidity/clay drainage hazards (Zones 8 & 10) and live Open-Meteo Pursat weather.`,
+        `Contrasts inner-zone DSSA lab soil chemistry (avoiding ${truth.data_quality.soil_avoided_tonnes.toFixed(1)} t of excess Lime & Super-P) against SoilGrids 250m outer-zone acidity/clay drainage hazards (Zones 8 & 10) and live Open-Meteo Pursat weather.`,
       evidenceLine: `Soil savings +${formatUsd(cashflow.totals.soilSavingsUsd, true)} · Live site ${weather.current.tempC}°C / ${weather.current.humidityPct}% RH`,
       primaryLabel: 'Soil Lab Diagnostics',
       onPrimary: () => jump(() => navigateTo('ml', 'diagnostics')),
@@ -298,7 +302,7 @@ export const TeacherReviewDrawer: React.FC = () => {
               </button>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-              Model 2 is trained on 66 DNTY plots (moderate R² 0.69) and pre-harvest forecasts carry explicit P10–P90 uncertainty bands until Stage 8 packhouse scale logs are entered.
+              Model 2 is reported on {truth.external_benchmarks.model2_early_fruits.sample_n} DNTY plots (external benchmark R² {truth.external_benchmarks.model2_early_fruits.r2}, not reproduced here); pre-harvest forecasts carry the widened P10–P90 union envelope until Stage 8 packhouse scale logs are entered.
             </p>
           </div>
         </div>

@@ -12,11 +12,14 @@ import {
 } from 'lucide-react';
 import type { DailyFieldEntryInput } from '../data/farmTypes';
 import { useFarmState } from '../hooks/useFarmState';
+import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useTruth } from '../lib/useTruth';
 import { formatSignedUsd, formatUsd } from '../utils/calculations';
 
 type InputMode = 'scouting' | 'weighin';
 
 export const DailyDataInputModal: React.FC = () => {
+  const { truth } = useTruth();
   const {
     dailyInputModalOpen,
     setDailyInputModalOpen,
@@ -29,6 +32,9 @@ export const DailyDataInputModal: React.FC = () => {
     previewDailyFieldEntry,
     applyDailyFieldEntry,
   } = useFarmState();
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, dailyInputModalOpen, () => setDailyInputModalOpen(false));
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -96,7 +102,7 @@ export const DailyDataInputModal: React.FC = () => {
       savedWeighIn?.actualHarvestKg ??
       savedOv?.actualHarvestKg ??
       selectedFrozen?.p50Kg ??
-      Math.round(selectedBlock.areaHa * 5340);
+      Math.round(selectedBlock.areaHa * truth.reconciliation.reconciled.p50_mean_t_ha * 1000);
     setActualHarvestKg(String(Math.round(prefillKg)));
     setGradeASharePct(String(savedOv?.gradeASharePct ?? params.gradeASharePct));
     setNotes(savedOv?.notes ?? '');
@@ -107,6 +113,7 @@ export const DailyDataInputModal: React.FC = () => {
     selectedBlock,
     selectedFrozen,
     stage8WeighIns,
+    truth.reconciliation.reconciled.p50_mean_t_ha,
   ]);
 
   // Close block selector dropdown on outside click
@@ -212,6 +219,7 @@ export const DailyDataInputModal: React.FC = () => {
       onClick={() => setDailyInputModalOpen(false)}
     >
       <div
+        ref={dialogRef}
         className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl dark:border-slate-700 dark:bg-[#111827]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
@@ -263,7 +271,7 @@ export const DailyDataInputModal: React.FC = () => {
 
               <div className="sm:col-span-8" ref={pickerRef}>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Target Estate Block (98 Planted + 15 Unplanted)
+                  Target Estate Block ({truth.farm.planted_blocks} Planted + {truth.farm.idle_blocks} Unplanted)
                 </label>
                 <div className="relative">
                   <button

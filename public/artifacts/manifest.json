@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-20T16:48:24.489993+00:00",
+  "manifest_hash": "4b7c99e971978432",
+  "data_hash": "c7118d4951ad5cb8",
+  "worldveg_external_benchmark": true,
+  "files": {
+    "calibration.json": {
+      "sha256": "931980563fe56e500a561ddada9b8b5e026625f06a20bc3778c0f87e79aa4f33",
+      "sha256_short": "931980563fe5",
+      "bytes": 2821
+    },
+    "feature_importance.json": {
+      "sha256": "96b9f109f878ce9789bbae685d8adb6117cc0026cc2d02baf09549ebe7781636",
+      "sha256_short": "96b9f109f878",
+      "bytes": 4597
+    },
+    "forest_model.json": {
+      "sha256": "58adf271d2a8dc25a523c261e3419d1c5063a9a775ec0453b62b9aa15e0a9649",
+      "sha256_short": "58adf271d2a8",
+      "bytes": 145980
+    },
+    "learning_curve.json": {
+      "sha256": "5bf3ff5b2ca51a5a2d4f9554b208943c227ca16b0a7e85302977195cecb668f0",
+      "sha256_short": "5bf3ff5b2ca5",
+      "bytes": 907
+    },
+    "metrics.json": {
+      "sha256": "bc2f22e1905d29c00b90b4116a6776b3105abf69c82148c8f2fbf5a28db42165",
+      "sha256_short": "bc2f22e1905d",
+      "bytes": 8902
+    },
+    "model_card.json": {
+      "sha256": "115d0244983653531197926589749f8035e6b845d57ed028f17df7e8fcdc9ada",
+      "sha256_short": "115d02449836",
+      "bytes": 21538
+    },
+    "models/dnty_et_nodate.json": {
+      "sha256": "58adf271d2a8dc25a523c261e3419d1c5063a9a775ec0453b62b9aa15e0a9649",
+      "sha256_short": "58adf271d2a8",
+      "bytes": 145980
+    },
+    "models/parity_200.json": {
+      "sha256": "03e2ac00ddd28f6976f82ca80c427e264356eff741fe5b1b0c057efd7c4a948c",
+      "sha256_short": "03e2ac00ddd2",
+      "bytes": 73747
+    },
+    "truth.json": {
+      "sha256": "8c460e0b30588047ce929898fc1fb73426437f26b2a0abb020020cef83ca094f",
+      "sha256_short": "8c460e0b3058",
+      "bytes": 24742
+    }
+  }
+}

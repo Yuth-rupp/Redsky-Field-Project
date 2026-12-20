@@ -22,6 +22,14 @@
     "Equal 5-Pick (20% x 5)": [0.20, 0.20, 0.20, 0.20, 0.20],
     "Bell-Curve Commercial (15/25/25/20/15%)": [0.15, 0.25, 0.25, 0.20, 0.15]
   },
+  "sanity_band": {
+    "low_t_ha": 8,
+    "typical_t_ha": 13,
+    "high_t_ha": 18,
+    "label": "8–18 t/ha provisional commercial fresh-chili band",
+    "citation_status": "needs source",
+    "note": "Placeholder sanity range pending cited Cambodia/Mekong commercial Red Sky 86 F1 trial or extension literature."
+  },
   "fertilizer_schedule_per_1000m2": [
     {"dat": -7, "item": "lime_guide_kg", "qty": 110.0, "stage": "Soil Prep (-7 DAT)"},
     {"dat": 0,  "item": "manure_m3", "qty": 2.5, "stage": "Basal Tillage (0 DAT)"},

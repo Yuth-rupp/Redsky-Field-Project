@@ -1,0 +1,64 @@
+{
+  "app": {
+    "title": "RedSky 86",
+    "subtitle": "Agronomic & Treasury Platform",
+    "skipToMain": "Skip to main content",
+    "fieldMode": "Field Mode",
+    "exitFieldMode": "Full Workspace",
+    "languageToggle": "Switch language",
+    "replayIntro": "Replay Intro",
+    "backToHero": "Overview",
+    "search": "Search blocks, zones, metrics…",
+    "copilot": "AI Copilot",
+    "architecture": "Architecture",
+    "teacherGuide": "Review Guide",
+    "logData": "Log Data",
+    "darkMode": "Toggle dark mode",
+    "manifest": "Manifest"
+  },
+  "nav": {
+    "executive": "Command Center",
+    "blocks": "Blocks & Harvest",
+    "ml": "Yield ML & Simulator",
+    "cashflow": "Cashflow Stress",
+    "data": "Data & Reports"
+  },
+  "hero": {
+    "line1": "Every field",
+    "line2": "tells a yield.",
+    "enterPlatform": "Open Command Center",
+    "lead": "Single-source-of-truth agronomic forecasting, Stage 8 packhouse calibration, and financial stress testing for Damnak Troyoeung, Pursat."
+  },
+  "kpi": {
+    "reconciledP50": "Reconciled Estate P50",
+    "plantedFootprint": "Planted Footprint",
+    "next7d": "Next 7-Day Harvest",
+    "netCashflow": "Projected Net Cashflow",
+    "roiOnCost": "ROI on OPEX",
+    "breakEvenPrice": "Break-Even Price",
+    "workingCapital": "Working Capital Trough",
+    "dataTrust": "QA/QC Repairs",
+    "highRiskAlerts": "High-Risk Alerts",
+    "stage8Progress": "Stage 8 Weighed"
+  },
+  "field": {
+    "title": "Field Mode — Pursat Harvest Ops",
+    "subtitle": "Mobile 360px view for today’s harvest-ready blocks, weigh-ins, alerts & weather.",
+    "harvestReady": "Harvest-Ready Blocks",
+    "quickWeighIn": "Quick Packhouse Weigh-In",
+    "alerts": "High-Risk Alerts",
+    "weather": "Live Weather & Risk",
+    "noAlerts": "No blocks currently exceed the high-risk threshold.",
+    "offlineNote": "Offline-ready: entries save to IndexedDB and sync when online."
+  },
+  "charts": {
+    "inSimpleWords": "In simple words:",
+    "viewTable": "Data table",
+    "viewChart": "Chart view"
+  },
+  "errors": {
+    "moduleError": "Module encountered a display error",
+    "reloadView": "Reload View",
+    "downloadDiagnostics": "Download Diagnostics"
+  }
+}

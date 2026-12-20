@@ -7,11 +7,15 @@ __pycache__/
 .pytest_cache/
 *.db
 *.sqlite3
+ml/out/
 
-# Node / Vite / React
+# Node / Vite / React / Tests
 node_modules/
 dist/
 .vite/
+coverage/
+playwright-report/
+test-results/
 
 # Environment & OS
 .env

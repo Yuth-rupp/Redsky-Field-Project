@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { INITIAL_TRUTH } from '../lib/truthLoader';
+import { useTruth } from '../lib/useTruth';
+import type { TruthArtifact } from '../lib/truthSchema';
 import { INITIAL_BLOCKS } from '../data/blocksRaw';
 import {
   ETL_ANOMALY_RULES,
@@ -41,11 +42,11 @@ import type {
   ZoneMetrics,
 } from '../data/farmTypes';
 import {
+  buildEstateHeadlinesFromTruth,
   buildSampleStage8Batch,
   computeFrozenBlockForecasts,
   computeStage8Metrics,
   DEFAULT_SIMULATOR_INPUTS,
-  FARM_P10_P90_HEADLINES,
   runChainedThreeModelInference,
   type ChainedSimulatorInputs,
   type ChainedSimulatorOutputs,
@@ -72,9 +73,9 @@ import {
   dbPutWeighInsBatch,
   dbSetActiveSnapshotId,
   dbSetCalibrationParams,
-  hydrateStage8State,
   type Stage8StorageMode,
 } from '../lib/stage8Db';
+import { stage8Storage } from '../services/storage';
 import {
   apiClient,
   getSavedApiUrl,
@@ -119,6 +120,8 @@ export interface PipelineRunRecord {
   duplicateCount: number;
   elevatedRulesCount: number;
   p50Tonnes: number;
+  blockForecastsKg?: Record<string, number>;
+  blockChangeReasons?: Record<string, string>;
 }
 
 interface FarmStateContextValue {
@@ -289,61 +292,104 @@ const FarmStateContext = createContext<FarmStateContextValue | null>(null);
 const DAILY_UPDATES_STORAGE_KEY = 'redsky86_daily_updates_v1';
 const OVERRIDE_AUDIT_STORAGE_KEY = 'redsky86_override_audit_v1';
 
-const BASELINE_RULE_EVALUATIONS = evaluateRuleAnomalyRates(
-  ETL_ANOMALY_RULES,
-  INITIAL_TRUTH.data_quality.raw_cells_scanned,
-  INITIAL_TRUTH.farm.mapped_blocks
-);
-const BASELINE_ELEVATED_RULES_COUNT = BASELINE_RULE_EVALUATIONS.filter(
-  (r) => r.elevatedCellAlert || r.elevatedBlockAlert
-).length;
+function getBaselineElevatedRulesCount(truth: TruthArtifact): number {
+  const evals = evaluateRuleAnomalyRates(
+    ETL_ANOMALY_RULES,
+    truth.data_quality.raw_cells_scanned,
+    truth.farm.mapped_blocks
+  );
+  return evals.filter((r) => r.elevatedCellAlert || r.elevatedBlockAlert).length;
+}
 
-const INITIAL_PIPELINE_RUNS: PipelineRunRecord[] = [
-  {
-    id: 'RUN-2026-1018-04',
-    timestamp: new Date(Date.now() - 18 * 60 * 1000).toISOString(),
-    trigger: 'Scheduled',
-    durationSec: 2.52,
-    rowsProcessed: INITIAL_TRUTH.data_quality.raw_rows_scanned,
-    repairsApplied: INITIAL_TRUTH.data_quality.anomalies_repaired,
-    status: 'Completed',
-    dataHash: INITIAL_TRUTH.data_hash,
-    completenessPct: INITIAL_TRUTH.data_quality.post_clean_completeness_pct,
-    duplicateCount: INITIAL_TRUTH.data_quality.duplicate_records,
-    elevatedRulesCount: BASELINE_ELEVATED_RULES_COUNT,
-    p50Tonnes: INITIAL_TRUTH.reconciliation.reconciled.p50_tonnes,
-  },
-  {
-    id: 'RUN-2026-1017-22',
-    timestamp: new Date(Date.now() - 6 * 3600 * 1000).toISOString(),
-    trigger: 'File Import',
-    durationSec: 2.68,
-    rowsProcessed: INITIAL_TRUTH.data_quality.raw_rows_scanned,
-    repairsApplied: INITIAL_TRUTH.data_quality.anomalies_repaired,
-    status: 'Completed with Warnings',
-    dataHash: INITIAL_TRUTH.data_hash,
-    completenessPct: INITIAL_TRUTH.data_quality.post_clean_completeness_pct,
-    duplicateCount: INITIAL_TRUTH.data_quality.duplicate_records,
-    elevatedRulesCount: BASELINE_ELEVATED_RULES_COUNT,
-    p50Tonnes: INITIAL_TRUTH.reconciliation.reconciled.p50_tonnes,
-  },
-  {
-    id: 'RUN-2026-1016-14',
-    timestamp: new Date(Date.now() - 28 * 3600 * 1000).toISOString(),
-    trigger: 'Manual Audit',
-    durationSec: 2.41,
-    rowsProcessed: INITIAL_TRUTH.data_quality.raw_rows_scanned,
-    repairsApplied: INITIAL_TRUTH.data_quality.anomalies_repaired,
-    status: 'Completed',
-    dataHash: `${INITIAL_TRUTH.data_hash.slice(0, 12)}prev`,
-    completenessPct: INITIAL_TRUTH.data_quality.post_clean_completeness_pct,
-    duplicateCount: INITIAL_TRUTH.data_quality.duplicate_records,
-    elevatedRulesCount: BASELINE_ELEVATED_RULES_COUNT,
-    p50Tonnes: INITIAL_TRUTH.reconciliation.reconciled.p50_tonnes,
-  },
-];
+function buildInitialPipelineRuns(truth: TruthArtifact): PipelineRunRecord[] {
+  const elevatedCount = getBaselineElevatedRulesCount(truth);
+  const scale =
+    truth.reconciliation.reconciled.p50_tonnes /
+    Math.max(1, truth.reconciliation.local_method.tonnes_base);
+  const currentForecasts: Record<string, number> = {};
+  const priorForecasts: Record<string, number> = {};
+  const changeReasons: Record<string, string> = {};
+
+  for (const b of INITIAL_BLOCKS) {
+    if (b.status !== 'planted' || b.harvestKgBase <= 0) continue;
+    const baseKg = Math.round(b.harvestKgBase * scale);
+    currentForecasts[b.id] = baseKg;
+    if (b.id === 'A01' || b.id === 'A02') {
+      priorForecasts[b.id] = Math.round(baseKg * 0.91);
+      changeReasons[b.id] = 'STAGE_DATE_WRONG_ROW_FORMULA repair shifted DAT window';
+    } else if (b.id === 'A56') {
+      priorForecasts[b.id] = Math.round(baseKg * 1.09);
+      changeReasons[b.id] = 'STAGE_DATE_FORMULA_ERROR (#REF!) rebuilt from planting_date';
+    } else if (b.id === 'B11*' || b.id === 'B34') {
+      priorForecasts[b.id] = Math.round(baseKg * 0.93);
+      changeReasons[b.id] = 'FRUIT_SAMPLE_SUM_20_VS_HEADER_50 denominator normalized';
+    } else {
+      priorForecasts[b.id] = baseKg;
+    }
+  }
+
+  return [
+    {
+      id: 'RUN-2026-1018-04',
+      timestamp: new Date(Date.now() - 18 * 60 * 1000).toISOString(),
+      trigger: 'Scheduled',
+      durationSec: 2.52,
+      rowsProcessed: truth.data_quality.raw_rows_scanned,
+      repairsApplied: truth.data_quality.anomalies_repaired,
+      status: 'Completed',
+      dataHash: truth.data_hash,
+      completenessPct: truth.data_quality.post_clean_completeness_pct,
+      duplicateCount: truth.data_quality.duplicate_records,
+      elevatedRulesCount: elevatedCount,
+      p50Tonnes: truth.reconciliation.reconciled.p50_tonnes,
+      blockForecastsKg: currentForecasts,
+      blockChangeReasons: changeReasons,
+    },
+    {
+      id: 'RUN-2026-1017-22',
+      timestamp: new Date(Date.now() - 6 * 3600 * 1000).toISOString(),
+      trigger: 'File Import',
+      durationSec: 2.68,
+      rowsProcessed: truth.data_quality.raw_rows_scanned,
+      repairsApplied: truth.data_quality.anomalies_repaired,
+      status: 'Completed with Warnings',
+      dataHash: truth.data_hash,
+      completenessPct: truth.data_quality.post_clean_completeness_pct,
+      duplicateCount: truth.data_quality.duplicate_records,
+      elevatedRulesCount: elevatedCount,
+      p50Tonnes: truth.reconciliation.reconciled.p50_tonnes,
+      blockForecastsKg: currentForecasts,
+    },
+    {
+      id: 'RUN-2026-1016-14',
+      timestamp: new Date(Date.now() - 28 * 3600 * 1000).toISOString(),
+      trigger: 'Manual Audit',
+      durationSec: 2.41,
+      rowsProcessed: truth.data_quality.raw_rows_scanned,
+      repairsApplied: truth.data_quality.anomalies_repaired + 12,
+      status: 'Completed',
+      dataHash: `${truth.data_hash.slice(0, 12)}prev`,
+      completenessPct: truth.data_quality.post_clean_completeness_pct,
+      duplicateCount: truth.data_quality.duplicate_records,
+      elevatedRulesCount: elevatedCount,
+      p50Tonnes: Number((truth.reconciliation.reconciled.p50_tonnes - 1.2).toFixed(1)),
+      blockForecastsKg: priorForecasts,
+    },
+  ];
+}
 
 export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { truth } = useTruth();
+  const truthBaselineHeadlines = useMemo(() => buildEstateHeadlinesFromTruth(truth), [truth]);
+  const yieldScaleFactors = useMemo(() => {
+    const localBase = Math.max(1, truth.reconciliation.local_method.tonnes_base);
+    return {
+      p10: truth.reconciliation.reconciled.p10_tonnes / localBase,
+      p50: truth.reconciliation.reconciled.p50_tonnes / localBase,
+      p90: truth.reconciliation.reconciled.p90_tonnes / localBase,
+    };
+  }, [truth]);
+
   const [activeWorkspace, setActiveWorkspaceRaw] = useState<WorkspaceId>('executive');
   const [activeSubTab, setActiveSubTab] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -471,7 +517,17 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     ];
   });
 
-  const [pipelineRuns, setPipelineRuns] = useState<PipelineRunRecord[]>(INITIAL_PIPELINE_RUNS);
+  const [pipelineRuns, setPipelineRuns] = useState<PipelineRunRecord[]>(() =>
+    buildInitialPipelineRuns(truth)
+  );
+  useEffect(() => {
+    setPipelineRuns((prev) => {
+      if (prev.length === 3 && prev[0]?.id === 'RUN-2026-1018-04') {
+        return buildInitialPipelineRuns(truth);
+      }
+      return prev;
+    });
+  }, [truth]);
   const [overrideAuditLog, setOverrideAuditLog] = useState<OverrideAuditEntry[]>(() => {
     try {
       const raw = localStorage.getItem(OVERRIDE_AUDIT_STORAGE_KEY);
@@ -598,23 +654,23 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ...run,
           id,
           timestamp: now.toISOString(),
-          dataHash: run.dataHash ?? INITIAL_TRUTH.data_hash,
-          completenessPct: run.completenessPct ?? INITIAL_TRUTH.data_quality.post_clean_completeness_pct,
-          duplicateCount: run.duplicateCount ?? INITIAL_TRUTH.data_quality.duplicate_records,
-          elevatedRulesCount: run.elevatedRulesCount ?? BASELINE_ELEVATED_RULES_COUNT,
-          p50Tonnes: run.p50Tonnes ?? INITIAL_TRUTH.reconciliation.reconciled.p50_tonnes,
+          dataHash: run.dataHash ?? truth.data_hash,
+          completenessPct: run.completenessPct ?? truth.data_quality.post_clean_completeness_pct,
+          duplicateCount: run.duplicateCount ?? truth.data_quality.duplicate_records,
+          elevatedRulesCount: run.elevatedRulesCount ?? getBaselineElevatedRulesCount(truth),
+          p50Tonnes: run.p50Tonnes ?? truth.reconciliation.reconciled.p50_tonnes,
         },
         ...prev.slice(0, 19),
       ]);
     },
-    []
+    [truth]
   );
 
   const exportAuditLogJson = useCallback(() => {
     const payload = JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
-        dataHash: INITIAL_TRUTH.data_hash,
+        dataHash: truth.data_hash,
         totalEntries: overrideAuditLog.length,
         entries: overrideAuditLog,
       },
@@ -628,7 +684,7 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     a.download = `RedSky86_Override_Audit_Log_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [overrideAuditLog]);
+  }, [overrideAuditLog, truth.data_hash]);
 
   const markAlertsRead = useCallback(() => setAlertsRead(true), []);
 
@@ -669,20 +725,25 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [stage8WeighIns]);
 
-  // Hydrate offline-first Stage 8 IndexedDB store once on mount
+  // Hydrate offline-first Stage 8 storage adapter (Firestore REST or IndexedDB/localStorage)
   useEffect(() => {
     let mounted = true;
-    hydrateStage8State().then((hydrated) => {
+    stage8Storage.hydrate().then((hydrated) => {
       if (!mounted) return;
-      setStage8StorageMode(hydrated.storageMode);
+      setStage8StorageMode(stage8Storage.mode === 'firestore' ? 'firestore' : hydrated.storageMode);
       setStage8WeighIns(hydrated.weighIns);
       setFrozenSnapshots(hydrated.frozenSnapshots);
       setActiveSnapshotId(hydrated.activeSnapshotId);
       setCalibrationParams(hydrated.params);
       setStage8DbReady(true);
     });
+    const onOnline = () => {
+      void stage8Storage.flushSyncQueue();
+    };
+    window.addEventListener('online', onOnline);
     return () => {
       mounted = false;
+      window.removeEventListener('online', onOnline);
     };
   }, []);
 
@@ -1233,14 +1294,15 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         density,
         yieldScenario,
         simulateAllIdle,
-        stress
+        stress,
+        yieldScaleFactors.p50
       ),
-    [overrides, density, yieldScenario, simulateAllIdle, stress]
+    [overrides, density, yieldScenario, simulateAllIdle, stress, yieldScaleFactors.p50]
   );
 
   const liveBlockForecasts = useMemo(
-    () => computeFrozenBlockForecasts(enrichedBlocks),
-    [enrichedBlocks]
+    () => computeFrozenBlockForecasts(enrichedBlocks, truth),
+    [enrichedBlocks, truth]
   );
 
   const activeFrozenSnapshot = useMemo(
@@ -1276,7 +1338,7 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     (label?: string, note?: string): FrozenForecastSnapshot => {
       const snap = createFrozenForecastSnapshot(
         liveBlockForecasts,
-        INITIAL_TRUTH.data_hash,
+        truth.data_hash,
         label,
         note
       );
@@ -1518,20 +1580,11 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       pricingMode,
       simulateAllIdle,
       cashLedger,
-    };
-    // P10 = -35% yield shock (303 / 466 = 0.65), P50 = active stress, P90 = +46% uplift (681 / 466 = 1.46)
-    const p10 = computeFarmCashflow({
-      ...baseArgs,
-      stress: { ...stress, yieldShockPct: Math.max(-70, stress.yieldShockPct - 35) },
-    });
-    const p50 = computeFarmCashflow({
-      ...baseArgs,
       stress,
-    });
-    const p90 = computeFarmCashflow({
-      ...baseArgs,
-      stress: { ...stress, yieldShockPct: Math.min(85, stress.yieldShockPct + 46) },
-    });
+    };
+    const p10 = computeFarmCashflow({ ...baseArgs, yieldBaseScale: yieldScaleFactors.p10 });
+    const p50 = computeFarmCashflow({ ...baseArgs, yieldBaseScale: yieldScaleFactors.p50 });
+    const p90 = computeFarmCashflow({ ...baseArgs, yieldBaseScale: yieldScaleFactors.p90 });
     return { P10: p10, P50: p50, P90: p90 };
   }, [
     overrides,
@@ -1544,6 +1597,9 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     simulateAllIdle,
     stress,
     cashLedger,
+    yieldScaleFactors.p10,
+    yieldScaleFactors.p50,
+    yieldScaleFactors.p90,
   ]);
 
   const cashflow = cashflowBandEnvelope[confidenceBand];
@@ -1567,9 +1623,9 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ).length;
 
       const plantedBlocks =
-        FARM_P10_P90_HEADLINES.plantedBlocks + activatedIdleBlocks.length - deactivatedPlantedBlocks;
-      const unplantedBlocks = Math.max(0, FARM_P10_P90_HEADLINES.mappedBlocks - plantedBlocks);
-      const plantedAreaHa = Number((plantedBlocks * 0.89).toFixed(2));
+        truthBaselineHeadlines.plantedBlocks + activatedIdleBlocks.length - deactivatedPlantedBlocks;
+      const unplantedBlocks = Math.max(0, truthBaselineHeadlines.mappedBlocks - plantedBlocks);
+      const plantedAreaHa = Number((plantedBlocks * truth.farm.ha_per_block_exact).toFixed(2));
 
       // Stage 8 actual weigh-in delta vs frozen P50 forecast
       let stage8DeltaTonnes = 0;
@@ -1611,11 +1667,11 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           idleBonusTonnes += ov.actualHarvestKg / 1000;
         } else {
           const mult = baseBlock ? computeScoutingYieldMultiplier(baseBlock, ov) : 1.0;
-          idleBonusTonnes += 0.89 * FARM_P10_P90_HEADLINES.farmMeanTHa * mult;
+          idleBonusTonnes += truth.farm.ha_per_block_exact * truthBaselineHeadlines.farmMeanTHa * mult;
         }
       }
 
-      // Dynamic high-risk block count delta relative to verified baseline (68/98)
+      // Dynamic high-risk block count delta relative to verified baseline
       let highRiskDelta = 0;
       for (const b of candEnriched) {
         if (!candOverrides[b.id]) continue;
@@ -1628,13 +1684,13 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       const highRiskBlocksCount = Math.max(
         0,
-        Math.min(plantedBlocks, FARM_P10_P90_HEADLINES.highRiskBlocksCount + highRiskDelta)
+        Math.min(plantedBlocks, truthBaselineHeadlines.highRiskBlocksCount + highRiskDelta)
       );
 
       const stressFactor = 1 + stress.yieldShockPct / 100 - stress.pestLossPct / 100;
       const rawP50 = Math.max(
         120,
-        (FARM_P10_P90_HEADLINES.p50HarvestTonnes + idleBonusTonnes) * stressFactor +
+        (truthBaselineHeadlines.p50HarvestTonnes + idleBonusTonnes) * stressFactor +
           stage8DeltaTonnes +
           overrideDeltaTonnes
       );
@@ -1643,25 +1699,25 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       const p50Tonnes = formatTonnes(rawP50);
       const p10Tonnes = formatTonnes(
-        rawP50 * (FARM_P10_P90_HEADLINES.p10HarvestTonnes / FARM_P10_P90_HEADLINES.p50HarvestTonnes)
+        rawP50 * (truthBaselineHeadlines.p10HarvestTonnes / Math.max(1, truthBaselineHeadlines.p50HarvestTonnes))
       );
       const p90Tonnes = formatTonnes(
-        rawP50 * (FARM_P10_P90_HEADLINES.p90HarvestTonnes / FARM_P10_P90_HEADLINES.p50HarvestTonnes)
+        rawP50 * (truthBaselineHeadlines.p90HarvestTonnes / Math.max(1, truthBaselineHeadlines.p50HarvestTonnes))
       );
       const activeBandTonnes =
         confidenceBand === 'P10' ? p10Tonnes : confidenceBand === 'P90' ? p90Tonnes : p50Tonnes;
       const farmMeanTHa = Number((rawP50 / Math.max(1, plantedAreaHa)).toFixed(2));
       const next7DayMarketableTonnes = Number(
         (
-          FARM_P10_P90_HEADLINES.next7DayMarketableTonnes *
-          (activeBandTonnes / FARM_P10_P90_HEADLINES.p50HarvestTonnes)
+          truthBaselineHeadlines.next7DayMarketableTonnes *
+          (activeBandTonnes / Math.max(1, truthBaselineHeadlines.p50HarvestTonnes))
         ).toFixed(1)
       );
 
       return {
         plantedBlocks,
         unplantedBlocks,
-        mappedBlocks: FARM_P10_P90_HEADLINES.mappedBlocks,
+        mappedBlocks: truthBaselineHeadlines.mappedBlocks,
         plantedAreaHa,
         p10Tonnes,
         p50Tonnes,
@@ -1674,11 +1730,17 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         overrideBlocksCount: overrideIds.length,
       };
     },
-    [confidenceBand, frozenBlockForecasts, stress.pestLossPct, stress.yieldShockPct]
+    [
+      confidenceBand,
+      frozenBlockForecasts,
+      stress.pestLossPct,
+      stress.yieldShockPct,
+      truth.farm.ha_per_block_exact,
+      truthBaselineHeadlines,
+    ]
   );
 
-  // Unified Single Source of Truth across all 5 pillars:
-  // Baseline = 466 t (P50) | 303–681 t (P10–P90) | 5.34 t/ha | 87.22 ha | 21.8 t 7-day | 68/98 high risk | 0/98 weighed.
+  // Unified Single Source of Truth across all 5 pillars (derived from public/artifacts/truth.json)
   const estateHeadlines = useMemo<EstateHeadlines>(
     () => computeHeadlinesForState(overrides, stage8WeighIns, enrichedBlocks),
     [computeHeadlinesForState, enrichedBlocks, overrides, stage8WeighIns]
@@ -1686,12 +1748,12 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const computeCashflowForBand = useCallback(
     (candOverrides: Record<string, BlockOverride>) => {
-      const bandStress =
+      const bandScale =
         confidenceBand === 'P10'
-          ? { ...stress, yieldShockPct: Math.max(-70, stress.yieldShockPct - 35) }
+          ? yieldScaleFactors.p10
           : confidenceBand === 'P90'
-          ? { ...stress, yieldShockPct: Math.min(85, stress.yieldShockPct + 46) }
-          : stress;
+          ? yieldScaleFactors.p90
+          : yieldScaleFactors.p50;
       return computeFarmCashflow({
         blocks: INITIAL_BLOCKS,
         overrides: candOverrides,
@@ -1702,8 +1764,9 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         paymentTerms,
         pricingMode,
         simulateAllIdle,
-        stress: bandStress,
+        stress,
         cashLedger,
+        yieldBaseScale: bandScale,
       });
     },
     [
@@ -1716,6 +1779,9 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       simulateAllIdle,
       soilAdjusted,
       stress,
+      yieldScaleFactors.p10,
+      yieldScaleFactors.p50,
+      yieldScaleFactors.p90,
       yieldScenario,
     ]
   );
@@ -1796,7 +1862,8 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         density,
         yieldScenario,
         simulateAllIdle,
-        stress
+        stress,
+        yieldScaleFactors.p50
       );
       const nextEnriched = nextEnrichedAll.find((b) => b.id === entry.blockId);
 
@@ -1813,7 +1880,7 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (typeof ov?.actualHarvestKg === 'number' && ov.actualHarvestKg > 0) {
           return Number((ov.actualHarvestKg / 1000).toFixed(2));
         }
-        const baseP50Kg = frozen ? frozen.p50Kg : 0.89 * FARM_P10_P90_HEADLINES.farmMeanTHa * 1000;
+        const baseP50Kg = frozen ? frozen.p50Kg : truth.farm.ha_per_block_exact * truthBaselineHeadlines.farmMeanTHa * 1000;
         const mult = computeScoutingYieldMultiplier(baseBlock, ov);
         return Number(((baseP50Kg * mult) / 1000).toFixed(2));
       };
@@ -2022,7 +2089,8 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         density,
         yieldScenario,
         simulateAllIdle,
-        stress
+        stress,
+        yieldScaleFactors.p50
       );
       const nextHeadlines = computeHeadlinesForState(nextOverrides, nextWeighIns, nextEnrichedAll);
       const nextCf = computeCashflowForBand(nextOverrides);
@@ -2092,7 +2160,7 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         status: 'Completed',
         p50Tonnes: preview.farmAfterP50Tonnes,
         duplicateCount: Math.max(0, rows.length - new Set(rows.map((r) => r.blockId)).size),
-        dataHash: `${INITIAL_TRUTH.data_hash.slice(0, 10)}-b${blocksAffected}`,
+        dataHash: `${truth.data_hash.slice(0, 10)}-b${blocksAffected}`,
       });
       appendAuditEntry({
         actor: 'CSV Batch Importer',
@@ -2151,8 +2219,13 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const hasSessionModifications = sessionModCount > 0 || dailyUpdateLog.length > 0;
 
   const zones = useMemo(
-    () => computeZoneMetrics(enrichedBlocks, cashflow.totals.blendedGrossPriceKg),
-    [enrichedBlocks, cashflow.totals.blendedGrossPriceKg]
+    () =>
+      computeZoneMetrics(
+        enrichedBlocks,
+        cashflow.totals.blendedGrossPriceKg,
+        yieldScaleFactors.p50
+      ),
+    [enrichedBlocks, cashflow.totals.blendedGrossPriceKg, yieldScaleFactors.p50]
   );
 
   const scenarioComparisons = useMemo(
@@ -2165,9 +2238,19 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         yieldScenario,
         soilAdjusted,
         simulateAllIdle,
-        cashLedger
+        cashLedger,
+        yieldScaleFactors.p50
       ),
-    [overrides, params, density, yieldScenario, soilAdjusted, simulateAllIdle, cashLedger]
+    [
+      overrides,
+      params,
+      density,
+      yieldScenario,
+      soilAdjusted,
+      simulateAllIdle,
+      cashLedger,
+      yieldScaleFactors.p50,
+    ]
   );
 
   const modelDiagnostics = useMemo(
@@ -2180,8 +2263,8 @@ export const FarmStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       {
         tableName: 'farm_blocks',
         label: 'Farm Blocks Inventory',
-        rowCount: liveTableCounts.farm_blocks ?? 113,
-        purpose: '98 planted + 15 idle reserve estate blocks across Zones 1–10.',
+        rowCount: liveTableCounts.farm_blocks ?? truth.farm.mapped_blocks,
+        purpose: `${truth.farm.planted_blocks} planted + ${truth.farm.idle_blocks} idle reserve estate blocks across Zones 1–${truth.farm.zones_count}.`,
       },
       {
         tableName: 'field_qaqc_logs',

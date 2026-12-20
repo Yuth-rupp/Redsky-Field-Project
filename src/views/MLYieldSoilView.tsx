@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   BrainCircuit,
   FlaskConical,
@@ -6,23 +6,40 @@ import {
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { ExplainBanner } from '../components/ExplainBanner';
 import { KpiCard } from '../components/KpiCard';
-import { BenchmarksLossTab } from '../components/ml/BenchmarksLossTab';
-import { DiagnosticsSoilTab } from '../components/ml/DiagnosticsSoilTab';
 import { ForecastReconciliationTab } from '../components/ml/ForecastReconciliationTab';
-import { ModelCardTab } from '../components/ml/ModelCardTab';
-import { RealityCheckTab } from '../components/ml/RealityCheckTab';
-import { ThreeModelSimulatorTab } from '../components/ml/ThreeModelSimulatorTab';
 import { PageHeader, SubTabBar } from '../components/PageHeader';
-import { EIGHT_MODEL_BENCHMARKS, REALITY_CHECK_CAVEATS } from '../data/scientificData';
+import { buildEightModelBenchmarks, buildRealityCheckCaveats } from '../data/scientificData';
 import { useFarmState } from '../hooks/useFarmState';
 import { useTruth } from '../lib/useTruth';
 import { formatUsd } from '../utils/calculations';
 
+const ModelCardTab = lazy(() =>
+  import('../components/ml/ModelCardTab').then((m) => ({ default: m.ModelCardTab }))
+);
+const ThreeModelSimulatorTab = lazy(() =>
+  import('../components/ml/ThreeModelSimulatorTab').then((m) => ({ default: m.ThreeModelSimulatorTab }))
+);
+const BenchmarksLossTab = lazy(() =>
+  import('../components/ml/BenchmarksLossTab').then((m) => ({ default: m.BenchmarksLossTab }))
+);
+const DiagnosticsSoilTab = lazy(() =>
+  import('../components/ml/DiagnosticsSoilTab').then((m) => ({ default: m.DiagnosticsSoilTab }))
+);
+const RealityCheckTab = lazy(() =>
+  import('../components/ml/RealityCheckTab').then((m) => ({ default: m.RealityCheckTab }))
+);
+
+const TabFallback: React.FC = () => (
+  <div role="status" className="h-48 animate-pulse rounded-xl border border-slate-200 bg-slate-100/70 dark:border-slate-800 dark:bg-slate-900/50" />
+);
+
 type MLPillarTab = 'reconciliation' | 'model-card' | 'simulator' | 'benchmarks' | 'diagnostics' | 'reality';
 
 export const MLYieldSoilView: React.FC = () => {
+  const { t } = useTranslation();
   const {
     cashflow,
     stage8Metrics,
@@ -32,6 +49,8 @@ export const MLYieldSoilView: React.FC = () => {
     setCopilotOpen,
   } = useFarmState();
   const { truth } = useTruth();
+  const benchmarks = useMemo(() => buildEightModelBenchmarks(truth), [truth]);
+  const caveats = useMemo(() => buildRealityCheckCaveats(truth), [truth]);
 
   const [tab, setTab] = useState<MLPillarTab>('reconciliation');
 
@@ -58,7 +77,7 @@ export const MLYieldSoilView: React.FC = () => {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Agronomic Machine Learning · Reconciled Forecast"
-        title="Yield ML & Simulator"
+        title={t('nav.ml', 'Yield ML & Simulator')}
         subtitle="Side-by-side Forecast Reconciliation, live 3-Model Simulator, GroupKFold benchmarks, SoilGrids + DSSA chemistry, and scientific caveats."
         actions={
           <>
@@ -85,7 +104,7 @@ export const MLYieldSoilView: React.FC = () => {
       {/* 4 Clean Equal-Width ML KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          label="Reconciled Estate P50"
+          label={t('kpi.reconciledP50', 'Reconciled Estate P50')}
           value={`${rec.reconciled.p50_tonnes.toLocaleString('en-US')} t`}
           statusLabel={`${rec.ratio_local_to_transfer.toFixed(2)}× Gap`}
           contextLine={`Union band ${Math.round(rec.reconciled.p10_tonnes)}–${Math.round(rec.reconciled.p90_tonnes)} t (${rec.reconciled.p50_mean_t_ha.toFixed(2)} t/ha)`}
@@ -133,9 +152,9 @@ export const MLYieldSoilView: React.FC = () => {
           { id: 'reconciliation', label: 'Forecast Reconciliation' },
           { id: 'model-card', label: 'Model Card & Calibration' },
           { id: 'simulator', label: 'Live 3-Model Simulator' },
-          { id: 'benchmarks', label: 'Model Benchmarks & Loss', count: EIGHT_MODEL_BENCHMARKS.length },
+          { id: 'benchmarks', label: 'Model Benchmarks & Loss', count: benchmarks.length },
           { id: 'diagnostics', label: 'Diagnostics & Soil Lab' },
-          { id: 'reality', label: 'Reality Check', count: REALITY_CHECK_CAVEATS.length },
+          { id: 'reality', label: 'Reality Check', count: caveats.length },
         ]}
       />
 
@@ -156,17 +175,19 @@ export const MLYieldSoilView: React.FC = () => {
             detail: `Inner-zone DSSA lab tests avoid ${truth.data_quality.soil_avoided_tonnes.toFixed(1)} t of unnecessary Lime & Super-P, while SoilGrids 250m highlights outer-zone acidity (pH 5.7–5.8) and 31–36% clay drainage risk.`,
           },
         ]}
-        referenceNote={`Scientific Honesty: Review Forecast Reconciliation for the ${rec.ratio_local_to_transfer.toFixed(2)}× gap and Reality Check for all ${REALITY_CHECK_CAVEATS.length} caveats.`}
+        referenceNote={`Scientific Honesty: Review Forecast Reconciliation for the ${rec.ratio_local_to_transfer.toFixed(2)}× gap and Reality Check for all ${caveats.length} caveats.`}
       />
 
       {tab === 'reconciliation' && <ForecastReconciliationTab />}
-      {tab === 'model-card' && <ModelCardTab />}
-      {tab === 'simulator' && (
-        <ThreeModelSimulatorTab onOpenBenchmarks={() => setTab('benchmarks')} />
-      )}
-      {tab === 'benchmarks' && <BenchmarksLossTab />}
-      {tab === 'diagnostics' && <DiagnosticsSoilTab />}
-      {tab === 'reality' && <RealityCheckTab />}
+      <Suspense fallback={<TabFallback />}>
+        {tab === 'model-card' && <ModelCardTab />}
+        {tab === 'simulator' && (
+          <ThreeModelSimulatorTab onOpenBenchmarks={() => setTab('benchmarks')} />
+        )}
+        {tab === 'benchmarks' && <BenchmarksLossTab />}
+        {tab === 'diagnostics' && <DiagnosticsSoilTab />}
+        {tab === 'reality' && <RealityCheckTab />}
+      </Suspense>
     </div>
   );
 };

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { RotateCcw, Save, X } from 'lucide-react';
 import { useFarmState } from '../hooks/useFarmState';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 export const BlockOverrideModal: React.FC = () => {
   const {
@@ -11,6 +12,9 @@ export const BlockOverrideModal: React.FC = () => {
     updateBlockOverride,
     clearBlockOverride,
   } = useFarmState();
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, Boolean(editingBlockId), () => setEditingBlockId(null));
 
   const block = enrichedBlocks.find((b) => b.id === editingBlockId);
   const existing = editingBlockId ? overrides[editingBlockId] : undefined;
@@ -59,6 +63,7 @@ export const BlockOverrideModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs">
       <div
+        ref={dialogRef}
         className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0F172A]"
         role="dialog"
         aria-modal="true"

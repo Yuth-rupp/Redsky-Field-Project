@@ -16,11 +16,12 @@ import {
   X,
 } from 'lucide-react';
 import { PRODUCTION_MODELS, WORKSPACE_META } from '../data/farmData';
-import { INITIAL_TRUTH } from '../lib/truthLoader';
+import { useTruth } from '../lib/useTruth';
 import { useFarmState } from '../hooks/useFarmState';
-import { exportMasterExcelWorkbook } from '../utils/xlsxExport';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 export const QuickSearchModal: React.FC = () => {
+  const { truth } = useTruth();
   const {
     searchOpen,
     setSearchOpen,
@@ -43,6 +44,9 @@ export const QuickSearchModal: React.FC = () => {
     recordPipelineRun,
     addToast,
   } = useFarmState();
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, searchOpen, () => setSearchOpen(false));
 
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -68,14 +72,14 @@ export const QuickSearchModal: React.FC = () => {
           recordPipelineRun({
             trigger: 'Manual Audit',
             durationSec: 2.38,
-            rowsProcessed: INITIAL_TRUTH.data_quality.raw_rows_scanned,
-            repairsApplied: INITIAL_TRUTH.data_quality.anomalies_repaired,
+            rowsProcessed: truth.data_quality.raw_rows_scanned,
+            repairsApplied: truth.data_quality.anomalies_repaired,
             status: 'Completed',
           });
           navigateTo('data', 'pipeline');
           addToast(
             'Pipeline Audit Complete',
-            '6 stages verified in 2.38s · 100.0% completeness across 113 blocks.',
+            `6 stages verified in 2.38s · ${truth.data_quality.post_clean_completeness_pct.toFixed(1)}% completeness across ${truth.farm.mapped_blocks} blocks.`,
             'local'
           );
           setSearchOpen(false);
@@ -94,7 +98,7 @@ export const QuickSearchModal: React.FC = () => {
       },
       {
         id: 'act-stage8',
-        label: `Log Stage 8 Harvest Weigh-Ins (${stage8Metrics.weighedCount}/98)`,
+        label: `Log Stage 8 Harvest Weigh-Ins (${stage8Metrics.weighedCount}/${truth.farm.planted_blocks})`,
         subtitle: 'Compare packhouse scale weights against frozen P10/P50/P90 forecasts',
         icon: Scale,
         keywords: 'stage 8 harvest weigh verification calibration retraining csv',
@@ -105,25 +109,28 @@ export const QuickSearchModal: React.FC = () => {
       },
       {
         id: 'act-excel',
-        label: 'Export Master Excel Workbook (9 Sheets)',
+        label: `Export Master Excel Workbook (${truth.workbook.base_sheets_count} Sheets)`,
         subtitle: 'Download Zone P10–P90, 8-Model Benchmarks, Stage 8 & Monthly Cashflow',
         icon: Download,
         keywords: 'export excel workbook xlsx download report',
         run: () => {
-          exportMasterExcelWorkbook({
-            blocks: enrichedBlocks,
-            zones,
-            cashflow,
-            models: PRODUCTION_MODELS,
-            cashLedger,
-            weather,
-            stress,
-            frozenForecasts: frozenBlockForecasts,
-            stage8WeighIns,
-          });
+          void import('../utils/xlsxExport').then(({ exportMasterExcelWorkbook }) =>
+            exportMasterExcelWorkbook({
+              truth,
+              blocks: enrichedBlocks,
+              zones,
+              cashflow,
+              models: PRODUCTION_MODELS,
+              cashLedger,
+              weather,
+              stress,
+              frozenForecasts: frozenBlockForecasts,
+              stage8WeighIns,
+            })
+          );
           addToast(
             'Workbook Exported',
-            'RedSky86_Master_Workbook.xlsx (9 sheets) generated from active estate state.',
+            `RedSky86_Master_Workbook.xlsx (${truth.workbook.base_sheets_count} sheets) generated from active estate state.`,
             'info'
           );
           setSearchOpen(false);
@@ -179,6 +186,7 @@ export const QuickSearchModal: React.FC = () => {
       stage8WeighIns,
       stress,
       toggleDarkMode,
+      truth,
       weather,
       zones,
     ]
@@ -252,6 +260,7 @@ export const QuickSearchModal: React.FC = () => {
       onClick={() => setSearchOpen(false)}
     >
       <div
+        ref={dialogRef}
         className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-[#111827]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"

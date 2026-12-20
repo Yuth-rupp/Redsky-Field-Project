@@ -106,8 +106,9 @@ function makeTestContext(): CopilotToolRuntimeContext {
 }
 
 describe('copilotTools & 25-pair golden evaluation', () => {
-  it('registers all 8 Gemini function declarations matching canonical tool names', () => {
+  it('registers all 11 Gemini function declarations matching canonical tool names', () => {
     const names = COPILOT_GEMINI_TOOLS.map((t) => t.name);
+    expect(names.length).toBe(11);
     expect(names).toEqual([...COPILOT_TOOL_NAMES]);
   });
 

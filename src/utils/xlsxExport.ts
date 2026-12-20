@@ -1,37 +1,15 @@
 import ExcelJS from 'exceljs';
 import { INITIAL_TRUTH } from '../lib/truthLoader';
-import type {
-  CashflowResult,
-  CashLedgerEntry,
-  EnrichedBlock,
-  ProductionModelArtifact,
-  StressControls,
-  WeatherFeedState,
-  ZoneMetrics,
-} from '../data/farmTypes';
 import { SOIL_LAB_EVIDENCE } from '../data/farmData';
 import {
+  buildEightModelBenchmarks,
+  buildEstateHeadlinesFromTruth,
+  buildZoneForecastsFromTruth,
   computeStage8Metrics,
-  EIGHT_MODEL_BENCHMARKS,
-  FARM_P10_P90_HEADLINES,
-  REALITY_CHECK_CAVEATS,
-  ZONE_P10_P90_FORECASTS,
-  type FrozenBlockForecast,
-  type Stage8WeighIn,
 } from '../data/scientificData';
-import { formatUsd } from './calculations';
+import type { MasterWorkbookPayload } from './briefExport';
 
-export interface MasterWorkbookPayload {
-  cashflow: CashflowResult;
-  blocks: EnrichedBlock[];
-  zones: ZoneMetrics[];
-  models: ProductionModelArtifact[];
-  cashLedger: CashLedgerEntry[];
-  weather: WeatherFeedState;
-  stress: StressControls;
-  frozenForecasts?: FrozenBlockForecast[];
-  stage8WeighIns?: Record<string, Stage8WeighIn>;
-}
+export { buildExecutiveBoardMarkdown, downloadMarkdownFile, type MasterWorkbookPayload } from './briefExport';
 
 function appendJsonSheet(
   wb: ExcelJS.Workbook,
@@ -67,10 +45,10 @@ function appendJsonSheet(
 }
 
 /**
- * Generates and downloads a multi-sheet .xlsx Master Workbook via exceljs (replacing legacy xlsx@0.18.5),
- * including P10/P50/P90 zone forecasts, 8-model benchmarks, Stage 8 harvest verification, and active monthly cashflow.
+ * Pure builder returning the 9-sheet ExcelJS Workbook (+ optional Cash_Ledger sheet)
+ * derived strictly from the single-source-of-truth artifact and active session state.
  */
-export async function exportMasterExcelWorkbook(payload: MasterWorkbookPayload): Promise<void> {
+export function buildMasterExcelWorkbook(payload: MasterWorkbookPayload): ExcelJS.Workbook {
   const {
     cashflow,
     blocks,
@@ -82,6 +60,14 @@ export async function exportMasterExcelWorkbook(payload: MasterWorkbookPayload):
     frozenForecasts = [],
     stage8WeighIns = {},
   } = payload;
+
+  const truth = payload.truth ?? INITIAL_TRUTH;
+  const headlines = buildEstateHeadlinesFromTruth(truth);
+  const zoneForecasts = buildZoneForecastsFromTruth(truth);
+  const modelBenchmarks = buildEightModelBenchmarks(truth);
+  const m1 = truth.external_benchmarks.model1_pod_weight;
+  const m3 = truth.external_benchmarks.model3_tuned_extra_trees;
+  const rec = truth.reconciliation;
 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'RedSky 86 Platform';
@@ -95,19 +81,34 @@ export async function exportMasterExcelWorkbook(payload: MasterWorkbookPayload):
     [
       {
         Metric: 'Farm Site',
-        Value: 'Damnak Troyoeung (DNTY), Pursat · Red Sky 86 F1',
-        Notes: `${INITIAL_TRUTH.farm.planted_area_ha.toFixed(2)} ha Planted (${INITIAL_TRUTH.farm.planted_blocks}/${INITIAL_TRUTH.farm.mapped_blocks} Mapped Blocks)`,
+        Value: `${truth.farm.location_label} · Red Sky 86 F1`,
+        Notes: `${truth.farm.planted_area_ha.toFixed(2)} ha Planted (${truth.farm.planted_blocks}/${truth.farm.mapped_blocks} Mapped Blocks) · hash ${truth.data_hash}`,
       },
       { Metric: 'Export Timestamp', Value: new Date().toISOString(), Notes: 'Live session snapshot' },
       {
-        Metric: 'Estate P50 Forecast (P10–P90 Band)',
-        Value: `${FARM_P10_P90_HEADLINES.p50HarvestTonnes} t (${FARM_P10_P90_HEADLINES.p10HarvestTonnes}–${FARM_P10_P90_HEADLINES.p90HarvestTonnes} t)`,
-        Notes: `${FARM_P10_P90_HEADLINES.farmMeanTHa} t/ha estate mean · 3-Model Chain`,
+        Metric: 'Reconciled Estate P50 (Union P10–P90)',
+        Value: `${headlines.p50HarvestTonnes} t (${headlines.p10HarvestTonnes}–${headlines.p90HarvestTonnes} t)`,
+        Notes: `${headlines.farmMeanTHa} t/ha mean · Method A ${rec.local_method.tonnes_base} t vs Method B ${rec.transfer_method.tonnes_p50} t (${rec.ratio_local_to_transfer}x gap)`,
+      },
+      {
+        Metric: 'Method A — Local Decomposed Volume',
+        Value: `${rec.local_method.tonnes_base} t (${rec.local_method.mean_t_ha} t/ha)`,
+        Notes: `Range ${rec.local_method.tonnes_low}–${rec.local_method.tonnes_high} t · ${rec.local_method.provenance.label}`,
+      },
+      {
+        Metric: 'Method B — WorldVeg Transfer Prior',
+        Value: `${rec.transfer_method.tonnes_p50} t (${rec.transfer_method.mean_t_ha} t/ha)`,
+        Notes: `Range ${rec.transfer_method.tonnes_p10}–${rec.transfer_method.tonnes_p90} t · ${rec.transfer_method.provenance.label}`,
       },
       {
         Metric: 'Next 7-Day Marketable Harvest',
-        Value: `${FARM_P10_P90_HEADLINES.next7DayMarketableTonnes} t`,
-        Notes: 'Model 1 Pod Weight Chain (R²=0.97)',
+        Value: `${headlines.next7DayMarketableTonnes} t`,
+        Notes: `Reconciled baseline · Model 1 external ref R²=${m1.r2} (${m1.provenance.label})`,
+      },
+      {
+        Metric: 'External Model 3 Benchmark',
+        Value: `Test R²=${m3.test_r2} · CV R²=${m3.cv_r2} · MAE ${m3.mae_kg_ha.toLocaleString('en-US')} kg/ha`,
+        Notes: `${m3.provenance.label}`,
       },
       {
         Metric: 'Stage 8 Packhouse Verification',
@@ -163,14 +164,14 @@ export async function exportMasterExcelWorkbook(payload: MasterWorkbookPayload):
         Notes: `${weather.current.tempC}°C · ${weather.current.humidityPct}% RH · ${weather.current.fungalAlert}`,
       },
     ],
-    [36, 42, 54]
+    [38, 42, 62]
   );
 
   // Sheet 2: Zone_P10_P50_P90_Forecasts
   appendJsonSheet(
     wb,
     'Zone_P10_P50_P90_Forecasts',
-    ZONE_P10_P90_FORECASTS.map((z) => ({
+    zoneForecasts.map((z) => ({
       Zone_Code: z.zoneCode,
       Category: `Cat ${z.category}`,
       Planted_Blocks: z.plantedBlocks,
@@ -190,7 +191,7 @@ export async function exportMasterExcelWorkbook(payload: MasterWorkbookPayload):
   appendJsonSheet(
     wb,
     'Model_Benchmarks_8_Models',
-    EIGHT_MODEL_BENCHMARKS.map((m) => ({
+    modelBenchmarks.map((m) => ({
       Model_Candidate: m.name,
       Family: m.family,
       MAE_kg_Ha: m.maeKgHa,
@@ -354,6 +355,15 @@ export async function exportMasterExcelWorkbook(payload: MasterWorkbookPayload):
     );
   }
 
+  return wb;
+}
+
+/**
+ * Generates and downloads a multi-sheet .xlsx Master Workbook via exceljs (replacing legacy xlsx@0.18.5),
+ * including reconciled P10/P50/P90 zone forecasts, 8-model benchmarks, Stage 8 harvest verification, and active monthly cashflow.
+ */
+export async function exportMasterExcelWorkbook(payload: MasterWorkbookPayload): Promise<void> {
+  const wb = buildMasterExcelWorkbook(payload);
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -362,106 +372,6 @@ export async function exportMasterExcelWorkbook(payload: MasterWorkbookPayload):
   const link = document.createElement('a');
   link.href = url;
   link.download = `RedSky86_Master_Workbook_${new Date().toISOString().slice(0, 10)}.xlsx`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
-
-/**
- * Generates and downloads an Executive Board Report in Markdown (.md).
- */
-export function buildExecutiveBoardMarkdown(payload: MasterWorkbookPayload): string {
-  const {
-    cashflow,
-    zones,
-    blocks,
-    weather,
-    stress,
-    frozenForecasts = [],
-    stage8WeighIns = {},
-  } = payload;
-  const stage8Stats = computeStage8Metrics(frozenForecasts, stage8WeighIns);
-  const worstZones = [...zones]
-    .sort((a, b) => a.yieldPerHaTonnes - b.yieldPerHaTonnes)
-    .slice(0, 3);
-  const topZones = [...zones]
-    .sort((a, b) => b.activeHarvestTonnes - a.activeHarvestTonnes)
-    .slice(0, 3);
-  const highPestBlocks = blocks.filter((b) => b.pestRiskLevel === 'High').slice(0, 6);
-
-  return [
-    `# Red Sky 86 F1 — Executive Board Intelligence Brief`,
-    ``,
-    `**Estate:** Damnak Troyoeung (DNTY), Pursat, Cambodia · ${INITIAL_TRUTH.farm.planted_area_ha.toFixed(2)} ha Planted (${INITIAL_TRUTH.farm.planted_blocks}/${INITIAL_TRUTH.farm.mapped_blocks} Mapped Blocks)  `,
-    `**Generated:** ${new Date().toLocaleString()}  `,
-    `**Active Stress Scenario:** Yield Shock ${stress.yieldShockPct >= 0 ? '+' : ''}${stress.yieldShockPct}% · Pest Loss +${stress.pestLossPct}% · Labor ${stress.laborCostMultPct}% · Input Inflation ${stress.inputInflationPct >= 0 ? '+' : ''}${stress.inputInflationPct}%`,
-    ``,
-    `---`,
-    ``,
-    `## 1. P10 / P50 / P90 Estate Forecast & Treasury Summary`,
-    ``,
-    `| Metric | Live Projection | Benchmark / Context |`,
-    `| :--- | ---: | :--- |`,
-    `| Estate P50 Harvest (3-Model Chain) | ${FARM_P10_P90_HEADLINES.p50HarvestTonnes} t | P10–P90 Band: ${FARM_P10_P90_HEADLINES.p10HarvestTonnes}–${FARM_P10_P90_HEADLINES.p90HarvestTonnes} t (${FARM_P10_P90_HEADLINES.farmMeanTHa} t/ha mean) |`,
-    `| Next 7-Day Marketable Harvest | ${FARM_P10_P90_HEADLINES.next7DayMarketableTonnes} t | Model 1 Pod Weight Chain (R² = 0.97) |`,
-    `| Stage 8 Packhouse Verification | ${stage8Stats.weighedCount} / ${stage8Stats.totalPlanted} blocks | ${stage8Stats.maeKgHa !== null ? `MAE ${stage8Stats.maeKgHa} kg/ha · P10–P90 Coverage ${stage8Stats.bandCoveragePct}%` : 'Pending first scale weigh-ins (0/98)'} |`,
-    `| Salable Packout (Gr-A & Gr-B) | ${cashflow.totals.salableHarvestTonnes.toLocaleString()} t | Grade A: ${cashflow.totals.gradeATonnes.toLocaleString()} t |`,
-    `| Total Cash Inflow | ${formatUsd(cashflow.totals.cashInflowUsd)} | Blended gross price $${cashflow.totals.blendedGrossPriceKg}/kg |`,
-    `| Total Operating Outflow | ${formatUsd(cashflow.totals.totalOutflowUsd)} | Break-even price $${cashflow.totals.breakEvenPriceKg}/kg |`,
-    `| **Net Operating Cashflow** | **${formatUsd(cashflow.totals.netCashflowUsd)}** | **${cashflow.totals.netMarginPct}% Net Margin · ${cashflow.totals.roiOnCostPct}% ROI** |`,
-    `| Working Capital Trough | ${formatUsd(cashflow.totals.peakWorkingCapitalDeficitUsd)} | Trough: ${cashflow.totals.workingCapitalTroughMonth} · Payback: ${cashflow.totals.paybackMonth} |`,
-    `| Soil-Lab Fertilizer Savings | ${formatUsd(cashflow.totals.soilSavingsUsd)} | ${cashflow.totals.soilAvoidedTonnes} t Lime & Super-P avoided (MAFF/GDA) |`,
-    ``,
-    `## 2. Live Weather & Harvest Risk Advisory (${weather.source === 'open-meteo' ? 'Open-Meteo Live' : 'Seasonal Fallback'})`,
-    ``,
-    `- **Current Conditions:** ${weather.current.tempC}°C · ${weather.current.humidityPct}% Relative Humidity · ${weather.current.precipMm} mm precip · ET₀ ${weather.current.et0Mm} mm/day`,
-    `- **Harvest & Fungal Risk Index:** **${weather.current.harvestRiskLevel}** (${weather.current.harvestRiskScore}/100)`,
-    `- **Agronomic Advisory:** ${weather.current.fungalAlert}`,
-    `- **Harvest Window:** ${weather.current.harvestWindowStatus}`,
-    ``,
-    `## 3. Top Performing & Watchlist Zones`,
-    ``,
-    `### Top Producers`,
-    ...topZones.map(
-      (z) =>
-        `- **Zone ${z.zone} (Cat ${z.category}):** ${z.activeHarvestTonnes} t (${z.yieldPerHaTonnes} t/ha) · Survival ${z.avgSurvivalPct}% · Gross Revenue ${formatUsd(z.grossRevenueUsd)}`
-    ),
-    ``,
-    `### Priority Intervention Zones`,
-    ...worstZones.map(
-      (z) =>
-        `- **Zone ${z.zone} (Cat ${z.category} — ${z.statusLabel}):** ${z.activeHarvestTonnes} t (${z.yieldPerHaTonnes} t/ha) · Survival ${z.avgSurvivalPct}% · ${z.plainSummary}`
-    ),
-    ``,
-    `## 4. High Pest-Risk & Flagged Blocks (${highPestBlocks.length} top alerts)`,
-    ``,
-    ...(highPestBlocks.length > 0
-      ? highPestBlocks.map(
-          (b) =>
-            `- **${b.id} (Zone ${b.zone}, ${b.growthStage}):** Pest Risk ${b.pestRiskScore}/100 · Survival ${b.effectiveSurvivalPct}% · Projected ${(b.effectiveHarvestKg / 1000).toFixed(1)} t`
-        )
-      : ['- No blocks currently exceed the high pest risk threshold.']),
-    ``,
-    `## 5. 3-Model Chained ML Architecture & Scientific Reality Check`,
-    ``,
-    `- **Model 1 (Pod Weight):** WorldVeg N=899, **R² = 0.97**`,
-    `- **Model 2 (Early 60-DAT Fruits/Plant):** DNTY + NASA POWER N=66, **R² = 0.69** (Holdout MSE 0.510 vs Train 0.046)`,
-    `- **Model 3 (External Benchmark — not reproduced here):** Tuned Extra Trees, **Test R² = ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2}**, **CV R² = ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.cv_r2}**, **MAE = ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.mae_kg_ha.toLocaleString('en-US')} kg/ha**, **${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.within_1_5_t_ha_pct}% within ±1.5 t/ha**`,
-    `- **Soil Intelligence:** SoilGrids flags regional acidity (pH 5.7–5.8) & 31–36% clay drainage risk; DSSA RUPP Lab (Fields A1/A2: pH 7.11–7.16, Bray-II P 155–173 ppm) eliminates excess basal Lime & Super-P where verified.`,
-    ``,
-    `### Scientific Reality Check Caveats`,
-    ...REALITY_CHECK_CAVEATS.map((c) => `- **${c.title} (${c.severity}):** ${c.mitigation}`),
-    ``,
-  ].join('\n');
-}
-
-export function downloadMarkdownFile(filename: string, content: string) {
-  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', filename);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -530,11 +440,16 @@ export function validateFieldDataRows(
   const schemaMatchPct = Math.min(100, Math.round((matchedHeaders / Math.min(6, dailyHeaders.length)) * 100));
 
   const getField = (row: Record<string, unknown>, candidates: string[]): unknown => {
-    for (const key of Object.keys(row)) {
-      const lower = key.toLowerCase().trim();
-      if (candidates.some((c) => lower === c || lower.includes(c))) {
-        return row[key];
-      }
+    const entries = Object.keys(row).map((key) => ({ key, lower: key.toLowerCase().trim() }));
+    for (const c of candidates) {
+      const exact = entries.find((e) => e.lower === c);
+      if (exact) return row[exact.key];
+    }
+    for (const c of candidates) {
+      const partial = entries.find(
+        (e) => e.lower.includes(c) && !(c === 'dat' && e.lower.includes('date'))
+      );
+      if (partial) return row[partial.key];
     }
     return undefined;
   };

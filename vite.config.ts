@@ -88,6 +88,34 @@ export default defineConfig({
   optimizeDeps: {
     include: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'zod'],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('exceljs') || id.includes('jszip') || id.includes('archiver')) {
+            return 'vendor-exceljs';
+          }
+          if (id.includes('recharts') || id.includes('/d3-')) {
+            return 'vendor-recharts';
+          }
+          if (id.includes('leaflet')) {
+            return 'vendor-leaflet';
+          }
+          if (id.includes('gsap')) {
+            return 'vendor-gsap';
+          }
+          if (id.includes('i18next')) {
+            return 'vendor-i18n';
+          }
+          if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('scheduler')) {
+            return 'vendor-react';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 3000,

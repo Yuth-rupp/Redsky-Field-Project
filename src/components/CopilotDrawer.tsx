@@ -14,10 +14,11 @@ import {
 import { ETL_ANOMALY_RULES } from '../data/farmData';
 import type { CopilotChatMessage } from '../data/farmTypes';
 import { useFarmState } from '../hooks/useFarmState';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { evaluateCopilotGoldenSuite, type CopilotEvalSummary } from '../lib/copilotEval';
 import type { CopilotStructuredResponse } from '../lib/copilotTools';
 import { evaluateRuleAnomalyRates } from '../lib/dataTrust';
-import { INITIAL_TRUTH } from '../lib/truthLoader';
+import { useTruth } from '../lib/useTruth';
 import { isStaticHostingEnvironment } from '../services/apiClient';
 import {
   buildCopilotToolContext,
@@ -33,6 +34,7 @@ const STARTER_PROMPTS = [
 ];
 
 export const CopilotDrawer: React.FC = () => {
+  const { truth } = useTruth();
   const {
     copilotOpen,
     setCopilotOpen,
@@ -55,14 +57,33 @@ export const CopilotDrawer: React.FC = () => {
     overrideAuditLog,
   } = useFarmState();
 
-  const [messages, setMessages] = useState<CopilotChatMessage[]>([
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(drawerRef, copilotOpen, () => setCopilotOpen(false));
+
+  const buildWelcomeContent = () =>
+    `Ready to analyze Damnak Troyoeung (${truth.farm.site_code}) Red Sky 86 operations. Every answer queries verified tools across truth.json (${truth.reconciliation.reconciled.p50_tonnes.toLocaleString('en-US')} t reconciled P50 across ${truth.farm.planted_area_ha.toFixed(2)} ha), model_card.json, Stage 8 weigh-ins, Cashflow Stress, Soil/Weather, and QA/QC Data Trust.`;
+
+  const [messages, setMessages] = useState<CopilotChatMessage[]>(() => [
     {
       id: 'welcome',
       role: 'assistant',
-      content: `Ready to analyze Damnak Troyoeung (${INITIAL_TRUTH.farm.site_code}) Red Sky 86 operations. Every answer queries verified tools across truth.json (${INITIAL_TRUTH.reconciliation.reconciled.p50_tonnes.toLocaleString('en-US')} t reconciled P50 across ${INITIAL_TRUTH.farm.planted_area_ha.toFixed(2)} ha), model_card.json, Stage 8 weigh-ins, Cashflow Stress, Soil/Weather, and QA/QC Data Trust.`,
+      content: buildWelcomeContent(),
       timestamp: new Date().toISOString(),
     },
   ]);
+
+  useEffect(() => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === 'welcome'
+          ? {
+              ...m,
+              content: `Ready to analyze Damnak Troyoeung (${truth.farm.site_code}) Red Sky 86 operations. Every answer queries verified tools across truth.json (${truth.reconciliation.reconciled.p50_tonnes.toLocaleString('en-US')} t reconciled P50 across ${truth.farm.planted_area_ha.toFixed(2)} ha), model_card.json, Stage 8 weigh-ins, Cashflow Stress, Soil/Weather, and QA/QC Data Trust.`,
+            }
+          : m
+      )
+    );
+  }, [truth]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [evalSummary, setEvalSummary] = useState<CopilotEvalSummary | null>(null);
@@ -76,10 +97,10 @@ export const CopilotDrawer: React.FC = () => {
     () =>
       evaluateRuleAnomalyRates(
         ETL_ANOMALY_RULES,
-        INITIAL_TRUTH.data_quality.raw_cells_scanned,
-        INITIAL_TRUTH.farm.mapped_blocks
+        truth.data_quality.raw_cells_scanned,
+        truth.farm.mapped_blocks
       ).filter((r) => r.elevatedCellAlert || r.elevatedBlockAlert).length,
-    []
+    [truth]
   );
 
   useEffect(() => {
@@ -91,6 +112,7 @@ export const CopilotDrawer: React.FC = () => {
   if (!copilotOpen) return null;
 
   const buildSnapshot = (): CopilotContextSnapshot => ({
+    truth,
     activeWorkspace,
     selectedZone: selectedZoneNum,
     confidenceBand,
@@ -319,6 +341,7 @@ export const CopilotDrawer: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/60 backdrop-blur-xs">
       <div
+        ref={drawerRef}
         className="flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0D1422]"
         role="dialog"
         aria-modal="true"

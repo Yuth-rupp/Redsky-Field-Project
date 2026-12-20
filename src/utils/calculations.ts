@@ -199,7 +199,8 @@ export function computeEnrichedBlocks(
   density: DensityMode,
   yieldScenario: YieldScenario,
   simulateAllIdle: boolean,
-  stress: StressControls = DEFAULT_STRESS_CONTROLS
+  stress: StressControls = DEFAULT_STRESS_CONTROLS,
+  yieldBaseScale = 1.0
 ): EnrichedBlock[] {
   const scale = getScaleMultiplier(density, yieldScenario, stress);
   // Reference field campaign observation date aligned to active harvest window (2026-10-18)
@@ -246,7 +247,7 @@ export function computeEnrichedBlocks(
 
     const effectiveHarvestKg = hasActualHarvest
       ? ov!.actualHarvestKg!
-      : Math.max(0, b.harvestKgBase * scale * scoutingMult);
+      : Math.max(0, b.harvestKgBase * scale * scoutingMult * yieldBaseScale);
 
     const yieldKgPerHa = b.areaHa > 0 ? effectiveHarvestKg / b.areaHa : 0;
     const yieldGapPct =
@@ -317,6 +318,8 @@ export interface CashflowEngineInput {
   simulateAllIdle: boolean;
   stress?: StressControls;
   cashLedger?: CashLedgerEntry[];
+  /** Scale factor applied to unweighed base block forecasts (e.g. reconciled P10/P50/P90 ÷ local baseline). */
+  yieldBaseScale?: number;
 }
 
 export function computeFarmCashflow(input: CashflowEngineInput): CashflowResult {
@@ -332,6 +335,7 @@ export function computeFarmCashflow(input: CashflowEngineInput): CashflowResult 
     simulateAllIdle,
     stress = DEFAULT_STRESS_CONTROLS,
     cashLedger = [],
+    yieldBaseScale = 1.0,
   } = input;
 
   const scale = getScaleMultiplier(density, yieldScenario, stress);
@@ -534,9 +538,9 @@ export function computeFarmCashflow(input: CashflowEngineInput): CashflowResult 
 
   months.forEach((m, i) => {
     const bk = buckets[m];
-    const catAKg = bk.catAKgBase * scale + bk.catAKgActual;
-    const catBKg = bk.catBKgBase * scale + bk.catBKgActual;
-    const idleKg = bk.idleKgBase * scale;
+    const catAKg = bk.catAKgBase * scale * yieldBaseScale + bk.catAKgActual;
+    const catBKg = bk.catBKgBase * scale * yieldBaseScale + bk.catBKgActual;
+    const idleKg = bk.idleKgBase * scale * yieldBaseScale;
     const grossKg = catAKg + catBKg + idleKg;
 
     const gradeAKg = grossKg * (gradeAPct / 100.0);
@@ -869,7 +873,8 @@ export function computeScenarioComparisons(
   yieldScenario: YieldScenario,
   soilAdjusted: boolean,
   simulateAllIdle: boolean,
-  cashLedger: CashLedgerEntry[]
+  cashLedger: CashLedgerEntry[],
+  yieldBaseScale = 1.0
 ): ScenarioComparisonRow[] {
   const keys: StressPresetKey[] = ['baseline', 'optimal', 'elnino', 'crash'];
   return keys.map((key) => {
@@ -890,6 +895,7 @@ export function computeScenarioComparisons(
       simulateAllIdle,
       stress: preset.stress,
       cashLedger,
+      yieldBaseScale,
     });
     return {
       key,
@@ -907,7 +913,8 @@ export function computeScenarioComparisons(
 
 export function computeZoneMetrics(
   enrichedBlocks: EnrichedBlock[],
-  blendedGrossPriceKg: number
+  blendedGrossPriceKg: number,
+  yieldBaseScale = 1.0
 ): ZoneMetrics[] {
   const zones = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -919,7 +926,7 @@ export function computeZoneMetrics(
     const activeBlocks = [...planted, ...simIdle];
 
     const activeHarvestKg = activeBlocks.reduce((s, b) => s + b.effectiveHarvestKg, 0);
-    const idlePotentialKg = remIdle.reduce((s, b) => s + b.harvestKgBase, 0);
+    const idlePotentialKg = remIdle.reduce((s, b) => s + b.harvestKgBase * yieldBaseScale, 0);
     const activeAreaHa = activeBlocks.length * AGRONOMIC_CONSTANTS.haPerBlock;
     const targetHarvestTonnes =
       (activeBlocks.reduce((s, b) => s + b.targetYieldKgPerHa * b.areaHa, 0)) / 1000;

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -26,17 +26,20 @@ import {
   Sprout,
   TrendingUp,
 } from 'lucide-react';
-import { SpatialWeatherTab } from '../components/command/SpatialWeatherTab';
+import { useTranslation } from 'react-i18next';
 import { ExplainBanner } from '../components/ExplainBanner';
 import { KpiCard } from '../components/KpiCard';
 import { PageHeader, SubTabBar } from '../components/PageHeader';
+
+const SpatialWeatherTab = lazy(() =>
+  import('../components/command/SpatialWeatherTab').then((m) => ({ default: m.SpatialWeatherTab }))
+);
 import { GROWTH_STANDARD_CURVE, PRODUCTION_MODELS } from '../data/farmData';
 import type { ConfidenceBand } from '../data/farmTypes';
-import { ZONE_P10_P90_FORECASTS } from '../data/scientificData';
+import { buildZoneForecastsFromTruth } from '../data/scientificData';
 import { useTruth } from '../lib/useTruth';
 import { useFarmState } from '../hooks/useFarmState';
 import { formatUsd } from '../utils/calculations';
-import { exportMasterExcelWorkbook } from '../utils/xlsxExport';
 
 type CommandTab = 'overview' | 'spatial';
 
@@ -97,7 +100,7 @@ export const ExecutiveCommandView: React.FC = () => {
 
   const zoneP10P90Data = useMemo(
     () =>
-      ZONE_P10_P90_FORECASTS.map((z) => ({
+      buildZoneForecastsFromTruth(truth).map((z) => ({
         zone: z.zone,
         name: z.zoneCode,
         category: z.category,
@@ -114,7 +117,12 @@ export const ExecutiveCommandView: React.FC = () => {
           Number((z.p90THa - z.p50THa).toFixed(2)),
         ] as [number, number],
       })),
-    []
+    [truth]
+  );
+
+  const yDomainMax = useMemo(
+    () => Math.ceil(Math.max(...zoneP10P90Data.map((z) => z.p90THa), 15) / 5) * 5,
+    [zoneP10P90Data]
   );
 
   const cashChartData = useMemo(
@@ -149,29 +157,34 @@ export const ExecutiveCommandView: React.FC = () => {
   );
 
   const handleExportWorkbook = () => {
-    exportMasterExcelWorkbook({
-      blocks: enrichedBlocks,
-      zones,
-      cashflow,
-      models: PRODUCTION_MODELS,
-      cashLedger,
-      weather,
-      stress,
-      frozenForecasts: frozenBlockForecasts,
-      stage8WeighIns,
-    });
+    void import('../utils/xlsxExport').then(({ exportMasterExcelWorkbook }) =>
+      exportMasterExcelWorkbook({
+        blocks: enrichedBlocks,
+        zones,
+        cashflow,
+        models: PRODUCTION_MODELS,
+        cashLedger,
+        weather,
+        stress,
+        frozenForecasts: frozenBlockForecasts,
+        stage8WeighIns,
+        truth,
+      })
+    );
     addToast(
       'Master Workbook Exported',
-      'Downloaded 9-sheet Red Sky 86 Excel workbook from active session state.',
+      `Downloaded ${truth.workbook.base_sheets_count}-sheet Red Sky 86 Excel workbook from active session state.`,
       'info'
     );
   };
+
+  const { t } = useTranslation();
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Command Center · DNTY Operations"
-        title="Command Center"
+        title={t('nav.executive', 'Command Center')}
         subtitle={`P10–P50–P90 chili yield board, 10-zone risk profile, and live treasury outlook across ${truth.farm.planted_blocks} planted blocks (${truth.farm.planted_area_ha.toFixed(2)} ha).`}
         actions={
           <>
@@ -202,7 +215,7 @@ export const ExecutiveCommandView: React.FC = () => {
           value={`${estateHeadlines.p50Tonnes} t`}
           statusLabel={`P10–P90: ${estateHeadlines.p10Tonnes}–${estateHeadlines.p90Tonnes} t`}
           contextLine={`${estateHeadlines.farmMeanTHa} t/ha mean · ${estateHeadlines.plantedAreaHa} ha`}
-          formulaTooltip="Σ (Block Predicted Yield kg/ha × 0.89 ha) across 98 planted blocks, scaled by P10 (-35%), P50 (1.0×), and P90 (+46%) uncertainty bounds."
+          formulaTooltip={`Σ (Block Predicted Yield kg/ha × ${truth.farm.ha_per_block_exact.toFixed(4)} ha) across ${truth.farm.planted_blocks} planted blocks, reconciled between local decomposed and transfer prior into P10–P90 union bounds.`}
           tone="emerald"
           icon={<Sprout className="h-4 w-4" />}
           onClick={() => setBoardView((v) => (v === 'chart' ? 'table' : 'chart'))}
@@ -210,9 +223,9 @@ export const ExecutiveCommandView: React.FC = () => {
         <KpiCard
           label="Next 7-Day Marketable"
           value={`${estateHeadlines.next7DayMarketableTonnes} t`}
-          statusLabel="Model 1 Pod Chain"
+          statusLabel="Reconciled Chain"
           contextLine={`${estateHeadlines.plantedBlocks} planted / ${estateHeadlines.mappedBlocks} mapped blocks`}
-          formulaTooltip="Active harvest-window blocks × weekly pick share × Model 1 fresh pod mass (WorldVeg N=899, R² 0.97) × marketable grade ratio."
+          formulaTooltip={`Active harvest-window blocks × weekly pick share × Model 1 fresh pod mass (ext. benchmark N=${truth.external_benchmarks.model1_pod_weight.sample_n}, R² ${truth.external_benchmarks.model1_pod_weight.r2}) scaled to reconciled P50.`}
           tone="sky"
           icon={<Scale className="h-4 w-4" />}
           onClick={() => navigateTo('ml', 'simulator')}
@@ -282,7 +295,7 @@ export const ExecutiveCommandView: React.FC = () => {
           {
             label: 'P10–P50–P90 Uncertainty Bars',
             detail:
-              `Each zone bar shows median (P50) t/ha with P10 cautious and P90 optimistic whiskers derived from the 3-Model Chained ML pipeline across ${truth.farm.planted_blocks} planted blocks (${truth.farm.planted_area_ha.toFixed(2)} ha).`,
+              `Each zone bar shows median (P50) t/ha with P10 cautious and P90 optimistic whiskers derived from the reconciled union envelope across ${truth.farm.planted_blocks} planted blocks (${truth.farm.planted_area_ha.toFixed(2)} ha).`,
           },
           {
             label: 'Interactive Drill-Down',
@@ -309,7 +322,7 @@ export const ExecutiveCommandView: React.FC = () => {
                     Zone P10–P50–P90 Yield Board (Z01–Z10)
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Click any zone bar or row to inspect its blocks, soil chemistry, and overrides.
+                    In simple words: Bars show expected median yield (P50) per zone; whiskers span conservative (P10) to optimistic (P90) outcomes. Click any bar or row to inspect.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -354,7 +367,7 @@ export const ExecutiveCommandView: React.FC = () => {
                         tickLine={false}
                       />
                       <YAxis
-                        domain={[0, 15]}
+                        domain={[0, yDomainMax]}
                         tick={{ fontSize: 11, fill: '#94a3b8' }}
                         axisLine={false}
                         tickLine={false}
@@ -414,11 +427,11 @@ export const ExecutiveCommandView: React.FC = () => {
                           <Cell
                             key={entry.name}
                             fill={
-                              entry.p50THa >= 6.0
+                              entry.p50THa >= 12.0
                                 ? '#10B981'
-                                : entry.p50THa >= 4.5
+                                : entry.p50THa >= 9.0
                                 ? '#0EA5E9'
-                                : entry.p50THa >= 3.0
+                                : entry.p50THa >= 6.0
                                 ? '#F59E0B'
                                 : '#E11D48'
                             }
@@ -744,7 +757,9 @@ export const ExecutiveCommandView: React.FC = () => {
           </div>
         </div>
       ) : (
-        <SpatialWeatherTab />
+        <Suspense fallback={<div role="status" className="h-96 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/60" />}>
+          <SpatialWeatherTab />
+        </Suspense>
       )}
     </div>
   );

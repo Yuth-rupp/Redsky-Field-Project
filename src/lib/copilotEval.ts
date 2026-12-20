@@ -62,7 +62,7 @@ export function buildGoldenEvalSuite(ctx: CopilotToolRuntimeContext): CopilotGol
       id: 'G02',
       category: 'reconciliation',
       prompt: 'Explain the forecast reconciliation between local method and transfer prior.',
-      expectedTool: 'get_estate_truth',
+      expectedTool: 'compare_methods',
       expectRefused: false,
       mustContain: [
         String(r.reconciled.p50_tonnes),

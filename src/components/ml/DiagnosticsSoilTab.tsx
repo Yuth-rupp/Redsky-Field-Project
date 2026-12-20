@@ -26,11 +26,14 @@ import {
   WORLDVEG_SCATTER_POINTS,
   WORLDVEG_STRESS_YIELD,
 } from '../../data/scientificData';
-import { INITIAL_TRUTH } from '../../lib/truthLoader';
+import { useTruth } from '../../lib/useTruth';
 import { useFarmState } from '../../hooks/useFarmState';
 
 export const DiagnosticsSoilTab: React.FC = () => {
+  const { truth } = useTruth();
   const { darkMode } = useFarmState();
+  const m2 = truth.external_benchmarks.model2_early_fruits;
+  const m3 = truth.external_benchmarks.model3_tuned_extra_trees;
 
   const trainScatter = useMemo(
     () =>
@@ -94,7 +97,7 @@ export const DiagnosticsSoilTab: React.FC = () => {
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[10px]">
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                {INITIAL_TRUTH.data_quality.soil_avoided_tonnes.toFixed(1)} t Avoided Input Waste
+                {truth.data_quality.soil_avoided_tonnes.toFixed(1)} t Avoided Input Waste
               </span>
             </div>
           </div>
@@ -420,10 +423,10 @@ export const DiagnosticsSoilTab: React.FC = () => {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Actual vs. Predicted Harvest Yield (t/ha · WorldVeg N=899)
+                Actual vs. Predicted Harvest Yield (t/ha · WorldVeg N={m3.sample_n}, ext. benchmark)
               </h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Train Split (Acc 94.1% · R² 0.989) vs. Unseen Genotype Holdout (Acc {INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.within_1_5_t_ha_pct}% · R² {INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2}, external benchmark).
+                Train Split (Acc {m3.train_acc_pct}% · R² {m3.train_r2}) vs. Unseen Genotype Holdout (Acc {m3.within_1_5_t_ha_pct}% · R² {m3.test_r2}, external benchmark — not reproduced here).
               </p>
             </div>
             <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
@@ -484,14 +487,14 @@ export const DiagnosticsSoilTab: React.FC = () => {
                 <Scatter
                   data={trainScatter}
                   dataKey="predicted"
-                  name="Train (R² 0.989 · 94.1%)"
+                  name={`Train (R² ${m3.train_r2} · ${m3.train_acc_pct}%)`}
                   fill="#3085D2"
                   fillOpacity={0.65}
                 />
                 <Scatter
                   data={holdoutScatter}
                   dataKey="predicted"
-                  name={`Genotype Holdout (R² ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2} · ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.within_1_5_t_ha_pct}%)`}
+                  name={`Genotype Holdout (R² ${m3.test_r2} · ${m3.within_1_5_t_ha_pct}%)`}
                   fill="#D97706"
                 />
               </ComposedChart>
@@ -625,7 +628,7 @@ export const DiagnosticsSoilTab: React.FC = () => {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                DNTY 60-DAT Fruit Load Distribution (N = 66 Observed Blocks)
+                DNTY 60-DAT Fruit Load Distribution (N = {m2.sample_n} Observed Blocks)
               </h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Right-skewed local fruiting distribution: Mean 20.6 · Median 18.8 · Range 6.7–50.7 fruits/plant.
@@ -678,7 +681,7 @@ export const DiagnosticsSoilTab: React.FC = () => {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                WorldVeg Yield by Stress Treatment (N = 899)
+                WorldVeg Yield by Stress Treatment (N = {m3.sample_n}, ext. benchmark)
               </h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Severe stress collapses chili yield by -87% (16.7 → 2.2 t/ha).

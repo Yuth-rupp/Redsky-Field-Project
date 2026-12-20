@@ -147,6 +147,34 @@ export const Hero: React.FC<HeroProps> = ({
 
       if (!rootEl) return;
 
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (prefersReducedMotion) {
+        motionRef.current.zoom = 1;
+        motionRef.current.pixel = 0;
+        setDisplayCounter('100');
+        ctx?.add(() => {
+          [
+            counterRef.current,
+          ].forEach((el) => el && gsap.set(el, { opacity: 0 }));
+          [
+            navRef.current,
+            leadRef.current,
+            actionCopyRef.current,
+            ctaRef.current,
+            bottomBarRef.current,
+          ].forEach((el) => el && gsap.set(el, { opacity: 1, filter: 'none', clearProps: 'transform' }));
+          const allChars = rootEl.querySelectorAll(`.${styles.char}`);
+          if (allChars.length > 0) {
+            gsap.set(allChars, { opacity: 1, filter: 'none', xPercent: 0 });
+          }
+        });
+        return;
+      }
+
       // Start t = 0 M1 finish + M2 reveal inside gsap.context (never return a function inside callback)
       ctx?.add(() => {
         const tl = gsap.timeline();

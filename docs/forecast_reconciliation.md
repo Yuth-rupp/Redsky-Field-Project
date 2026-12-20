@@ -31,9 +31,9 @@ Instead of silently hiding either number or treating the lower/higher model as a
 4. **Area rounding mismatch** (*verified in repo*): `86.73 ha` vs `87.22 ha` accounts for ~0.57% of the gap and is now resolved.
 5. **Zero local Stage 8 weigh-ins** (*verified in repo*): `0 / 98` blocks have realized packhouse weights.
 
-## 4. Provisional Sanity Band
+## 4. Provisional Sanity Band (`config/agronomic_standards.json`)
 
-- **Working band:** `8 – 18 t/ha` (**needs source** — placeholder commercial rainfed/irrigated tropical chili reference pending peer-reviewed Cambodian agronomic citation).
+- **Configured band (`sanity_band`):** low `8 t/ha`, typical `13 t/ha`, high `18 t/ha` (**needs source** — placeholder commercial rainfed/irrigated tropical chili reference pending peer-reviewed Cambodian agronomic citation).
 - Under this provisional check:
   - Local decomposed (`20.82 t/ha`) sits **above** the upper bound.
   - WorldVeg transfer prior (`5.37 t/ha`) sits **below** the lower bound.
@@ -49,7 +49,37 @@ Until at least 30 Stage 8 blocks are weighed:
   $$\text{P10}_{\text{rec}} = \min(Y_{\text{transfer,P10}}, Y_{\text{local,cons}}, 0.85\,Y_{\text{local}}, 0.85\,Y_{\text{transfer}})$$
   $$\text{P90}_{\text{rec}} = \max(Y_{\text{transfer,P90}}, Y_{\text{local,opt}}, Y_{\text{local}}, Y_{\text{transfer}})$$
 
-## 6. Local Cross-Validation Note
+## 6. Per-Zone Reconciled Totals (`public/artifacts/truth.json`)
+
+Per-zone transfer estimates are normalized proportionally to `303.0 / 466.0 / 681.0 t`, and per-zone reconciled envelopes sum directly to the estate envelope (**303.0 / 917.2 / 2,143.1 t** across **86.73 ha**; any 0.1 t rounding residual is assigned to Z09):
+
+| Zone | Cat | Planted | Area (ha) | Local Base (t) | Transfer P50 (t) | Reconciled P10 (t) | Reconciled P50 (t) | Reconciled P90 (t) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Z01 | A | 14 | 12.39 | 187.8 | 56.0 | 36.0 | 102.7 | 223.0 |
+| Z02 | B | 7 | 6.19 | 140.8 | 33.6 | 21.7 | 68.9 | 167.2 |
+| Z03 | A | 11 | 9.73 | 202.5 | 49.9 | 32.2 | 100.7 | 240.4 |
+| Z04 | B | 9 | 7.96 | 191.3 | 41.6 | 27.1 | 89.4 | 227.1 |
+| Z05 | A | 8 | 7.08 | 126.9 | 32.7 | 21.3 | 64.5 | 150.6 |
+| Z06 | B | 11 | 9.73 | 215.2 | 49.9 | 32.2 | 103.8 | 255.5 |
+| Z07 | A | 12 | 10.62 | 279.8 | 67.3 | 43.6 | 137.5 | 332.1 |
+| Z08 | B | 6 | 5.31 | 52.9 | 12.8 | 8.0 | 26.1 | 62.8 |
+| Z09 | A | 12 | 10.62 | 337.9 | 99.4 | 66.0 | 183.5 | 401.0 |
+| Z10 | B | 8 | 7.08 | 70.2 | 22.8 | 14.9 | 40.1 | 83.4 |
+| **Estate** | — | **98** | **86.73** | **1,805.3** | **466.0** | **303.0** | **917.2** | **2,143.1** |
+
+## 7. Recomputed Cashflow Impact (`opening_cash_usd = $250,000`)
+
+All headline cashflow scenarios now scale from the reconciled P10 / P50 / P90 envelope rather than Method A alone:
+
+| Basis | Harvest (t) | Salable (t) | Revenue (USD) | Outflow (USD) | Net Cashflow (USD) | Ending Cash (USD) | ROI (%) | Break-even ($/kg) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Reconciled **P10** | 303.0 | 290.9 | $236,825 | $416,467 | **-$179,642** | $70,358 | -43.1% | $1.43 |
+| Reconciled **P50** | 917.2 | 880.5 | $716,884 | $484,029 | **+$232,855** | $482,855 | 48.1% | $0.55 |
+| Reconciled **P90** | 2,143.1 | 2,057.4 | $1,675,047 | $618,878 | **+$1,056,169** | $1,306,169 | 170.7% | $0.30 |
+| *Local-only baseline (Method A)* | *1,805.3* | *1,733.1* | *$1,411,023* | *$581,720* | *+$829,303* | *$1,079,303* | *142.6%* | *$0.34* |
+| *Transfer-only prior (Method B)* | *466.0* | *447.4* | *$364,226* | *$434,397* | *-$70,171* | *$179,829* | *-16.2%* | *$0.97* |
+
+## 8. Local Cross-Validation Note
 
 Reproducible cross-validation metrics stored in `data/processed/cv_metrics.csv` reflect the local dataset:
 - **Category A:** H1 Early `R² 0.478` (n=37, MAE `4.58`), H2 Early Decomposed `R² 0.236` (n=22, MAE `9.38`), H3 Mid-Season Nowcast `R² 0.900` (n=22, MAE `3.36`).

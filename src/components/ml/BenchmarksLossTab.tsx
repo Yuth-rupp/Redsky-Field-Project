@@ -13,11 +13,11 @@ import {
 import { ArrowUpDown, Award, ChevronDown, ShieldCheck } from 'lucide-react';
 import { PRODUCTION_MODELS } from '../../data/farmData';
 import {
-  EIGHT_MODEL_BENCHMARKS,
+  buildEightModelBenchmarks,
   MODEL2_LOSS_CURVE,
   MODEL3_LOSS_CURVE,
 } from '../../data/scientificData';
-import { INITIAL_TRUTH } from '../../lib/truthLoader';
+import { useTruth } from '../../lib/useTruth';
 import { useFarmState } from '../../hooks/useFarmState';
 
 type BenchSortKey = 'maeKgHa' | 'rmseKgHa' | 'testR2' | 'cvR2' | 'within15Pct' | 'cvAccPct';
@@ -29,51 +29,6 @@ interface CategorizedFeature {
   category: Exclude<FeatureCategory, 'All'>;
   note: string;
 }
-
-const CATEGORIZED_FEATURES: CategorizedFeature[] = [
-  {
-    name: 'Cumulative Fruit Volume (Model 1 × Model 2)',
-    weightPct: 31.4,
-    category: 'Morphology',
-    note: 'Pod fresh weight (g) scaled by 60-DAT fruit set per plant.',
-  },
-  {
-    name: 'Field Stress Tier & Foliar Pest Index',
-    weightPct: 24.8,
-    category: 'Pest & Survival',
-    note: 'Captures thrips/mites pressure and moisture-stress yield drag.',
-  },
-  {
-    name: '30-DAT Canopy Width & Plant Vigor',
-    weightPct: 14.6,
-    category: 'Morphology',
-    note: 'Early vegetative branch architecture governing flowering nodes.',
-  },
-  {
-    name: '7-DAT Transplant Survival Stand (%)',
-    weightPct: 10.9,
-    category: 'Pest & Survival',
-    note: 'Effective plant density per 0.89 ha block after establishment.',
-  },
-  {
-    name: 'Transplant DOY & Flowering Rainfall Window',
-    weightPct: 8.2,
-    category: 'Temporal',
-    note: 'NASA POWER rainfall and VPD alignment across 30–60 DAT.',
-  },
-  {
-    name: 'SoilGrids Clay % & Root-Zone pH Gradient',
-    weightPct: 6.4,
-    category: 'Soil Chemistry',
-    note: 'Distinguishes outer-zone acidic clay (pH 5.7) from inner silt-loam.',
-  },
-  {
-    name: 'Days After Transplant (DAT) Maturity Stage',
-    weightPct: 3.7,
-    category: 'Temporal',
-    note: 'Tracks cumulative pick-window progression (75–150 DAT).',
-  },
-];
 
 const CATEGORY_COLORS: Record<Exclude<FeatureCategory, 'All'>, { bar: string; pill: string }> = {
   Morphology: {
@@ -95,33 +50,88 @@ const CATEGORY_COLORS: Record<Exclude<FeatureCategory, 'All'>, { bar: string; pi
 };
 
 export const BenchmarksLossTab: React.FC = () => {
+  const { truth } = useTruth();
   const { darkMode } = useFarmState();
   const [sortKey, setSortKey] = useState<BenchSortKey>('cvR2');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [specsOpen, setSpecsOpen] = useState(false);
   const [featCat, setFeatCat] = useState<FeatureCategory>('All');
 
+  const m1 = truth.external_benchmarks.model1_pod_weight;
+  const m2 = truth.external_benchmarks.model2_early_fruits;
+  const m3 = truth.external_benchmarks.model3_tuned_extra_trees;
+
+  const categorizedFeatures = useMemo<CategorizedFeature[]>(
+    () => [
+      {
+        name: 'Cumulative Fruit Volume (Model 1 × Model 2)',
+        weightPct: 31.4,
+        category: 'Morphology',
+        note: 'Pod fresh weight (g) scaled by 60-DAT fruit set per plant.',
+      },
+      {
+        name: 'Field Stress Tier & Foliar Pest Index',
+        weightPct: 24.8,
+        category: 'Pest & Survival',
+        note: 'Captures thrips/mites pressure and moisture-stress yield drag.',
+      },
+      {
+        name: '30-DAT Canopy Width & Plant Vigor',
+        weightPct: 14.6,
+        category: 'Morphology',
+        note: 'Early vegetative branch architecture governing flowering nodes.',
+      },
+      {
+        name: '7-DAT Transplant Survival Stand (%)',
+        weightPct: 10.9,
+        category: 'Pest & Survival',
+        note: `Effective plant density per ${truth.farm.ha_per_block_fixture} ha block after establishment.`,
+      },
+      {
+        name: 'Transplant DOY & Flowering Rainfall Window',
+        weightPct: 8.2,
+        category: 'Temporal',
+        note: 'NASA POWER rainfall and VPD alignment across 30–60 DAT.',
+      },
+      {
+        name: 'SoilGrids Clay % & Root-Zone pH Gradient',
+        weightPct: 6.4,
+        category: 'Soil Chemistry',
+        note: 'Distinguishes outer-zone acidic clay (pH 5.7) from inner silt-loam.',
+      },
+      {
+        name: 'Days After Transplant (DAT) Maturity Stage',
+        weightPct: 3.7,
+        category: 'Temporal',
+        note: 'Tracks cumulative pick-window progression (75–150 DAT).',
+      },
+    ],
+    [truth.farm.ha_per_block_fixture]
+  );
+
+  const eightBenchmarks = useMemo(() => buildEightModelBenchmarks(truth), [truth]);
+
   const sortedBenchmarks = useMemo(() => {
-    const copy = [...EIGHT_MODEL_BENCHMARKS];
+    const copy = [...eightBenchmarks];
     copy.sort((a, b) => {
       const av = a[sortKey];
       const bv = b[sortKey];
       return sortDir === 'asc' ? av - bv : bv - av;
     });
     return copy;
-  }, [sortDir, sortKey]);
+  }, [eightBenchmarks, sortDir, sortKey]);
 
   const lowestRmse = useMemo(
-    () => Math.min(...EIGHT_MODEL_BENCHMARKS.map((m) => m.rmseKgHa)),
-    []
+    () => Math.min(...eightBenchmarks.map((m) => m.rmseKgHa)),
+    [eightBenchmarks]
   );
 
   const visibleFeatures = useMemo(
     () =>
       featCat === 'All'
-        ? CATEGORIZED_FEATURES
-        : CATEGORIZED_FEATURES.filter((f) => f.category === featCat),
-    [featCat]
+        ? categorizedFeatures
+        : categorizedFeatures.filter((f) => f.category === featCat),
+    [categorizedFeatures, featCat]
   );
 
   const handleSort = (key: BenchSortKey) => {
@@ -152,28 +162,28 @@ export const BenchmarksLossTab: React.FC = () => {
           {
             step: 'Model 1',
             title: 'Pod Weight Estimator',
-            metric: 'R² = 0.97',
-            dataset: 'WorldVeg Trials · N = 899 plots',
+            metric: `R² = ${m1.r2}`,
+            dataset: `WorldVeg Trials · N = ${m1.sample_n} plots`,
             role: 'Converts canopy vigor, pod length/diameter, and stress state into single fresh pod mass (g) for 7-day harvest weight & Model 3 fruit volume.',
-            badge: 'High Precision',
-            tone: 'emerald',
+            badge: m1.provenance.label,
+            tone: 'amber',
           },
           {
             step: 'Model 2',
             title: 'Early 60-DAT Fruits / Plant',
-            metric: 'R² = 0.69',
-            dataset: 'DNTY Field + NASA POWER · N = 66 blocks',
+            metric: `R² = ${m2.r2}`,
+            dataset: `DNTY Field + NASA POWER · N = ${m2.sample_n} blocks`,
             role: 'Predicts 60-DAT fruit set from 30-DAT vigor, canopy, height, survival, and flowering weather. Main contributor to P10–P90 forecast width.',
-            badge: 'Small-Sample Bottleneck',
+            badge: m2.provenance.label,
             tone: 'amber',
           },
           {
             step: 'Model 3',
             title: 'Harvest Yield (Tuned Extra Trees)',
-            metric: `R² = ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2}`,
-            dataset: `WorldVeg Nested 5-Fold GroupKFold · N = ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.sample_n}`,
-            role: `Selected over 8 candidates: MAE ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.mae_kg_ha.toLocaleString('en-US')} kg/ha (-${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.mae_reduction_pct.toFixed(0)}% vs ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.baseline_mae_kg_ha.toLocaleString('en-US')} kg/ha baseline), RMSE ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.rmse_kg_ha.toLocaleString('en-US')} kg/ha, ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.within_1_5_t_ha_pct}% within ±1.5 t/ha, ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.within_15_pct}% within ±15%.`,
-            badge: 'External Benchmark (not reproduced here)',
+            metric: `R² = ${m3.test_r2}`,
+            dataset: `WorldVeg Nested 5-Fold GroupKFold · N = ${m3.sample_n}`,
+            role: `Selected over 8 candidates: MAE ${m3.mae_kg_ha.toLocaleString('en-US')} kg/ha (-${m3.mae_reduction_pct.toFixed(0)}% vs ${m3.baseline_mae_kg_ha.toLocaleString('en-US')} kg/ha baseline), RMSE ${m3.rmse_kg_ha.toLocaleString('en-US')} kg/ha, ${m3.within_1_5_t_ha_pct}% within ±1.5 t/ha, ${m3.within_15_pct}% within ±15%.`,
+            badge: m3.provenance.label,
             tone: 'sky',
           },
         ].map((card) => (
@@ -343,7 +353,7 @@ export const BenchmarksLossTab: React.FC = () => {
             <div className="mt-3 space-y-2.5 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-900/60">
               <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                 Note: These auxiliary <span className="font-mono">catA_*</span> and{' '}
-                <span className="font-mono">catB_*</span> scikit-learn artifacts score internal field QA/QC feature stages (SFV &amp; early fruit index) and are separate from the headline 3-Model transfer prior (external benchmark R² = {INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2}, not reproduced here).
+                <span className="font-mono">catB_*</span> scikit-learn artifacts score internal field QA/QC feature stages (SFV &amp; early fruit index) and are separate from the headline 3-Model transfer prior (external benchmark R² = {m3.test_r2}, not reproduced here).
               </p>
               <div className="grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2 lg:grid-cols-3">
                 {PRODUCTION_MODELS.map((m) => (
@@ -499,7 +509,7 @@ export const BenchmarksLossTab: React.FC = () => {
                 Model 2 Learning Curve — Normalized MSE (0–120 Iterations)
               </h3>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                DNTY 60-DAT Early Fruits (N=66): wide generalization gap (Train 0.046 vs Holdout 0.510) reflects small-sample variance.
+                DNTY 60-DAT Early Fruits (N={m2.sample_n}): wide generalization gap (Train {m2.train_mse} vs Holdout {m2.holdout_mse}) reflects small-sample variance (external benchmark).
               </p>
             </div>
             <span className="rounded-full bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
@@ -567,7 +577,7 @@ export const BenchmarksLossTab: React.FC = () => {
                 Model 3 Learning Curve — Normalized MSE (0–120 Iterations)
               </h3>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                WorldVeg Harvest Yield (N=899): tight convergence (Train 0.047 vs Holdout 0.059) with Tuned Extra Trees reaching 0.054.
+                WorldVeg Harvest Yield (N={m3.sample_n}): tight convergence (Train {m3.train_mse} vs Holdout {m3.holdout_mse}) with Tuned Extra Trees reaching {m3.winner_et_mse} (external benchmark).
               </p>
             </div>
             <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">

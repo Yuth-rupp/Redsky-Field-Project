@@ -165,6 +165,8 @@ export interface OodWarning {
 
 export interface ForestPrediction {
   mean: number;
+  rawMean: number;
+  rawTreeStd: number;
   p10: number;
   p50: number;
   p90: number;
@@ -283,6 +285,8 @@ export function predictForest(
 
   return {
     mean: round2(meanRaw),
+    rawMean: meanRaw,
+    rawTreeStd: treeStd,
     p10: round2(p10Raw),
     p50: round2(p50Raw),
     p90: round2(p90Raw),

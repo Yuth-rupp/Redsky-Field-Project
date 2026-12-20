@@ -13,8 +13,10 @@ import {
 } from 'recharts';
 import {
   Activity,
+  AlertTriangle,
   CheckCircle2,
   Coins,
+  Compass,
   Cpu,
   Grid3X3,
   ShieldAlert,
@@ -22,6 +24,7 @@ import {
 } from 'lucide-react';
 import { KpiCard } from '../KpiCard';
 import { useFarmState } from '../../hooks/useFarmState';
+import { useTruth } from '../../lib/useTruth';
 import {
   buildAssumptionRegister,
   buildDecisionModules,
@@ -30,6 +33,7 @@ import {
   type MonteCarloInput,
   type MonteCarloResult,
 } from '../../lib/monteCarlo';
+import { buildAllOperationalDecisionModules } from '../../lib/decisionModules';
 import { formatSignedUsd, formatUsd } from '../../utils/calculations';
 
 function formatKhrBillions(khr: number): string {
@@ -39,11 +43,15 @@ function formatKhrBillions(khr: number): string {
 }
 
 export const MonteCarloRiskTab: React.FC = () => {
-  const { cashflow, estateHeadlines, darkMode } = useFarmState();
+  const { cashflow, estateHeadlines, darkMode, zones, enrichedBlocks, weather } = useFarmState();
+  const { truth } = useTruth();
   const t = cashflow.totals;
 
   const [yieldSigmaPct, setYieldSigmaPct] = useState(28);
   const [priceSigmaPct, setPriceSigmaPct] = useState(16);
+  const [yieldPriceCorr, setYieldPriceCorr] = useState(-0.25);
+  const [yieldCullCorr, setYieldCullCorr] = useState(-0.15);
+  const [inputFxCorr, setInputFxCorr] = useState(0.2);
   const [fxKhrPerUsd, setFxKhrPerUsd] = useState(DEFAULT_MONTE_CARLO_FX_KHR);
   const [hedgeCoveragePct, setHedgeCoveragePct] = useState(50);
   const [hedgeFloorUsdKg, setHedgeFloorUsdKg] = useState(0.78);
@@ -67,10 +75,13 @@ export const MonteCarloRiskTab: React.FC = () => {
       inputCostShare: 0.45,
       yieldSigma: yieldSigmaPct / 100,
       priceSigma: priceSigmaPct / 100,
-      yieldPriceCorr: -0.25,
+      yieldPriceCorr,
+      yieldCullCorr,
+      inputFxCorr,
       costSigma: 0.08,
       cullSigma: 0.04,
       fxKhrPerUsd,
+      openingCashUsd: t.openingCashUsd,
       hedgeCoveragePct: hedgeCoveragePct / 100,
       hedgeFloorUsdKg,
     }),
@@ -79,11 +90,15 @@ export const MonteCarloRiskTab: React.FC = () => {
       fxKhrPerUsd,
       hedgeCoveragePct,
       hedgeFloorUsdKg,
+      inputFxCorr,
       priceSigmaPct,
       t.blendedGrossPriceKg,
       t.cullTonnes,
       t.grossHarvestTonnes,
+      t.openingCashUsd,
       t.totalOutflowUsd,
+      yieldCullCorr,
+      yieldPriceCorr,
       yieldSigmaPct,
     ]
   );
@@ -132,6 +147,7 @@ export const MonteCarloRiskTab: React.FC = () => {
       }, 0);
       return () => window.clearTimeout(timer);
     }
+    return undefined;
   }, [mcInput]);
 
   const assumptions = useMemo(
@@ -159,12 +175,17 @@ export const MonteCarloRiskTab: React.FC = () => {
     ]
   );
 
+  const needsSourceCount = useMemo(
+    () => assumptions.filter((a) => a.needsSource).length,
+    [assumptions]
+  );
+
   const decisionModules = useMemo(
     () =>
       buildDecisionModules({
         mc: result,
         idleBlocks: estateHeadlines.unplantedBlocks,
-        idleAreaHa: Number((estateHeadlines.unplantedBlocks * 0.885).toFixed(2)),
+        idleAreaHa: Number((estateHeadlines.unplantedBlocks * truth.farm.ha_per_block_exact).toFixed(2)),
         expectedYieldTHa: estateHeadlines.farmMeanTHa,
         costPerHaUsd: t.costPerHaUsd,
         basePriceUsdKg: t.blendedGrossPriceKg,
@@ -175,6 +196,7 @@ export const MonteCarloRiskTab: React.FC = () => {
         hedgeCoveragePct: hedgeCoveragePct / 100,
       }),
     [
+      estateHeadlines.farmMeanTHa,
       estateHeadlines.unplantedBlocks,
       hedgeCoveragePct,
       hedgeFloorUsdKg,
@@ -184,7 +206,19 @@ export const MonteCarloRiskTab: React.FC = () => {
       t.minTreasuryCashUsd,
       t.soilSavingsUsd,
       t.workingCapitalTroughMonth,
+      truth.farm.ha_per_block_exact,
     ]
+  );
+
+  const operationalModules = useMemo(
+    () =>
+      buildAllOperationalDecisionModules({
+        zones,
+        blocks: enrichedBlocks,
+        weather,
+        soilSavingsUsd: t.soilSavingsUsd,
+      }),
+    [enrichedBlocks, t.soilSavingsUsd, weather, zones]
   );
 
   const formatMoney = (usd: number) =>
@@ -212,7 +246,7 @@ export const MonteCarloRiskTab: React.FC = () => {
                 10,000-Run Seeded Monte Carlo Controls (seed 862026)
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Correlated yield-price shocks (ρ = −0.25) computed off-thread via{' '}
+                User-editable correlation matrix (ρ yield-price = {yieldPriceCorr.toFixed(2)}, yield-cull = {yieldCullCorr.toFixed(2)}, cost-FX = {inputFxCorr.toFixed(2)}) via{' '}
                 {workerMode === 'worker' ? 'Web Worker' : 'sync engine'} ({result.elapsedMs} ms)
                 {computing ? ' · updating…' : ''}.
               </p>
@@ -239,7 +273,7 @@ export const MonteCarloRiskTab: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <div className="flex justify-between text-[11px]">
               <span className="font-medium text-slate-600 dark:text-slate-300">Yield σ</span>
@@ -247,6 +281,7 @@ export const MonteCarloRiskTab: React.FC = () => {
             </div>
             <input
               type="range"
+              aria-label="Yield uncertainty sigma percent"
               min={10}
               max={45}
               step={2}
@@ -262,6 +297,7 @@ export const MonteCarloRiskTab: React.FC = () => {
             </div>
             <input
               type="range"
+              aria-label="Price volatility sigma percent"
               min={5}
               max={35}
               step={1}
@@ -277,6 +313,7 @@ export const MonteCarloRiskTab: React.FC = () => {
             </div>
             <input
               type="range"
+              aria-label="Hedge volume coverage percent"
               min={0}
               max={100}
               step={10}
@@ -292,6 +329,7 @@ export const MonteCarloRiskTab: React.FC = () => {
             </div>
             <input
               type="range"
+              aria-label="Hedge floor price USD per kg"
               min={0.55}
               max={1.05}
               step={0.02}
@@ -307,6 +345,7 @@ export const MonteCarloRiskTab: React.FC = () => {
             </div>
             <input
               type="range"
+              aria-label="FX rate KHR per USD"
               min={3950}
               max={4250}
               step={10}
@@ -315,10 +354,58 @@ export const MonteCarloRiskTab: React.FC = () => {
               className="mt-1 w-full accent-[#3085D2]"
             />
           </div>
+          <div>
+            <div className="flex justify-between text-[11px]">
+              <span className="font-medium text-slate-600 dark:text-slate-300">ρ (Yield ↔ Price)</span>
+              <span className="font-mono font-bold text-[#3085D2]">{yieldPriceCorr.toFixed(2)}</span>
+            </div>
+            <input
+              type="range"
+              aria-label="Yield price correlation"
+              min={-0.8}
+              max={0.8}
+              step={0.05}
+              value={yieldPriceCorr}
+              onChange={(e) => setYieldPriceCorr(Number(e.target.value))}
+              className="mt-1 w-full accent-[#3085D2]"
+            />
+          </div>
+          <div>
+            <div className="flex justify-between text-[11px]">
+              <span className="font-medium text-slate-600 dark:text-slate-300">ρ (Yield ↔ Cull)</span>
+              <span className="font-mono font-bold text-[#3085D2]">{yieldCullCorr.toFixed(2)}</span>
+            </div>
+            <input
+              type="range"
+              aria-label="Yield cull correlation"
+              min={-0.8}
+              max={0.8}
+              step={0.05}
+              value={yieldCullCorr}
+              onChange={(e) => setYieldCullCorr(Number(e.target.value))}
+              className="mt-1 w-full accent-[#3085D2]"
+            />
+          </div>
+          <div>
+            <div className="flex justify-between text-[11px]">
+              <span className="font-medium text-slate-600 dark:text-slate-300">ρ (Cost ↔ FX)</span>
+              <span className="font-mono font-bold text-[#3085D2]">{inputFxCorr.toFixed(2)}</span>
+            </div>
+            <input
+              type="range"
+              aria-label="Input cost FX correlation"
+              min={-0.8}
+              max={0.8}
+              step={0.05}
+              value={inputFxCorr}
+              onChange={(e) => setInputFxCorr(Number(e.target.value))}
+              className="mt-1 w-full accent-[#3085D2]"
+            />
+          </div>
         </div>
       </div>
 
-      {/* 4 Monte Carlo KPI Cards */}
+      {/* 4 Monte Carlo KPI Cards + Monthly Liquidity Strip */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           compact
@@ -336,7 +423,7 @@ export const MonteCarloRiskTab: React.FC = () => {
           statusLabel={
             result.hedgedProbLossPct !== null ? `Hedged: ${result.hedgedProbLossPct}%` : 'Spot Unhedged'
           }
-          contextLine={`${result.runs.toLocaleString()} runs · ${result.probRoiAbove25Pct}% hit ≥25% ROI`}
+          contextLine={`Neg-cash month: ${result.probNegativeCashAnyMonthPct}% · ${result.probRoiAbove25Pct}% ≥25% ROI`}
           tone={result.probLossPct <= 20 ? 'emerald' : result.probLossPct <= 40 ? 'amber' : 'rose'}
           icon={<ShieldAlert className="h-4 w-4" />}
         />
@@ -347,7 +434,7 @@ export const MonteCarloRiskTab: React.FC = () => {
           statusLabel={
             result.hedgedCvar10Usd !== null ? `Hedged ${formatMoney(result.hedgedCvar10Usd)}` : 'Expected Shortfall'
           }
-          contextLine={`P5 floor: ${formatMoney(result.p5Usd)} · SD ${formatUsd(result.stdNetUsd, true)}`}
+          contextLine={`P5 cash low: ${formatMoney(result.p5CashLowPointUsd)} · Buffer: ${formatUsd(result.requiredWorkingCapitalBufferUsd, true)}`}
           tone={result.cvar10Usd >= 0 ? 'sky' : 'rose'}
           icon={<Activity className="h-4 w-4" />}
         />
@@ -356,10 +443,33 @@ export const MonteCarloRiskTab: React.FC = () => {
           label="Break-Even Threshold"
           value={`$${result.breakEvenPriceUsdKg.toFixed(2)}/kg`}
           statusLabel={`${result.breakEvenYieldTHa} t/ha`}
-          contextLine={`Active price $${t.blendedGrossPriceKg.toFixed(2)}/kg (${estateHeadlines.plantedAreaHa} ha)`}
+          contextLine={`Opening cash ${formatUsd(t.openingCashUsd, true)} · ${estateHeadlines.plantedAreaHa} ha`}
           tone={t.blendedGrossPriceKg > result.breakEvenPriceUsdKg ? 'emerald' : 'rose'}
           icon={<Cpu className="h-4 w-4" />}
         />
+      </div>
+
+      {/* Top 3 Variance Drivers Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-slate-700 dark:text-slate-200">
+            Top 3 Variance Drivers (±20% OAT):
+          </span>
+          {result.topVarianceDrivers.map((drv, i) => (
+            <span
+              key={drv}
+              className="rounded-md bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800 shadow-2xs ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-700"
+            >
+              {i + 1}. {drv}
+            </span>
+          ))}
+        </div>
+        {needsSourceCount > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-500/20 dark:text-amber-300">
+            <AlertTriangle className="h-3 w-3" />
+            {needsSourceCount} assumptions flagged &quot;needs source&quot;
+          </span>
+        )}
       </div>
 
       {/* Distribution Histogram + Tornado Sensitivity */}
@@ -369,7 +479,7 @@ export const MonteCarloRiskTab: React.FC = () => {
             Net Operating Profit Distribution (10,000 Runs, USD)
           </h3>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Rose bars indicate loss-making outcomes (&lt;$0); sky-blue bars indicate profitable seasons.
+            In simple words: Rose bars show losing seasons (&lt;$0); blue bars show profitable seasons across 10,000 simulated climates and prices.
           </p>
           <div className="mt-4 h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -397,7 +507,7 @@ export const MonteCarloRiskTab: React.FC = () => {
                 />
                 <Bar dataKey="count" name="Simulations" radius={[3, 3, 0, 0]}>
                   {result.histogram.map((bin, idx) => (
-                    <Cell key={idx} fill={bin.isLoss ? '#E11D48' : '#3085D2'} />
+                    <Cell key={idx} fill={bin.isLoss ? '#D55E00' : '#0072B2'} />
                   ))}
                 </Bar>
               </BarChart>
@@ -407,10 +517,10 @@ export const MonteCarloRiskTab: React.FC = () => {
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-[#111827]">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Tornado Sensitivity Analysis (±1.28σ Impact on Net Profit)
+            Tornado Sensitivity Analysis (±20% One-At-A-Time)
           </h3>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Ranked by total USD profit swing from downside to upside driver shock.
+            In simple words: Longer bars move profit the most when that single input swings ±20%.
           </p>
           <div className="mt-4 h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -434,7 +544,7 @@ export const MonteCarloRiskTab: React.FC = () => {
                 <YAxis
                   type="category"
                   dataKey="driver"
-                  width={130}
+                  width={150}
                   tick={{ fontSize: 10, fill: darkMode ? '#cbd5e1' : '#334155' }}
                   axisLine={false}
                   tickLine={false}
@@ -452,15 +562,15 @@ export const MonteCarloRiskTab: React.FC = () => {
                 <ReferenceLine x={0} stroke="#64748b" />
                 <Bar
                   dataKey="lowDeltaUsd"
-                  name="Downside Shock"
-                  fill="#E11D48"
+                  name="Downside (-20%)"
+                  fill="#D55E00"
                   radius={[4, 0, 0, 4]}
                   maxBarSize={16}
                 />
                 <Bar
                   dataKey="highDeltaUsd"
-                  name="Upside Shock"
-                  fill="#10B981"
+                  name="Upside (+20%)"
+                  fill="#009E73"
                   radius={[0, 4, 4, 0]}
                   maxBarSize={16}
                 />
@@ -479,7 +589,7 @@ export const MonteCarloRiskTab: React.FC = () => {
               Break-Even Profitability Surface (Price $/kg × Yield t/ha)
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Net Operating Profit ({currency}) across {estateHeadlines.plantedAreaHa} ha at active cost structure ({formatUsd(t.totalOutflowUsd, true)}).
+              In simple words: Blue/green cells make money; amber/vermilion cells lose money across {estateHeadlines.plantedAreaHa} ha at active cost structure ({formatUsd(t.totalOutflowUsd, true)}).
             </p>
           </div>
         </div>
@@ -511,14 +621,14 @@ export const MonteCarloRiskTab: React.FC = () => {
                     if (!cell) return <td key={y} />;
                     const toneClass =
                       cell.netProfitUsd >= 150000
-                        ? 'bg-emerald-600 text-white'
+                        ? 'bg-emerald-700 text-white'
                         : cell.netProfitUsd >= 40000
                         ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/25 dark:text-emerald-200'
                         : cell.netProfitUsd >= 0
                         ? 'bg-sky-50 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200'
                         : cell.netProfitUsd >= -80000
                         ? 'bg-amber-50 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'
-                        : 'bg-rose-100 text-rose-900 dark:bg-rose-500/25 dark:text-rose-200';
+                        : 'bg-orange-100 text-orange-950 dark:bg-orange-500/25 dark:text-orange-200';
                     return (
                       <td
                         key={y}
@@ -536,7 +646,7 @@ export const MonteCarloRiskTab: React.FC = () => {
         </div>
       </div>
 
-      {/* 4 Decision Modules */}
+      {/* 4 Financial Decision Modules */}
       <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
         {decisionModules.map((mod) => {
           const badgeTone =
@@ -570,9 +680,77 @@ export const MonteCarloRiskTab: React.FC = () => {
         })}
       </div>
 
+      {/* 4 Operational Agronomic Decision Modules (inputs / rule / output / why) */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-[#111827]">
+        <div className="mb-3 flex items-center gap-2">
+          <Compass className="h-4 w-4 text-[#3085D2]" />
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Operational Decision Modules (Inputs · Rule · Output · Why)
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Transparent agronomic rules connecting live weather, DSSA vs SoilGrids coverage, scouting alerts, and packhouse limits.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+          {operationalModules.map((op) => {
+            const verdictStyle =
+              op.verdict === 'Verified Savings' || op.verdict === 'On Track'
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                : op.verdict === 'Watch'
+                ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+                : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300';
+            return (
+              <div
+                key={op.id}
+                className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/50"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <h4 className="font-semibold text-slate-900 dark:text-white">{op.title}</h4>
+                  <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${verdictStyle}`}>
+                    {op.verdict}
+                  </span>
+                </div>
+                <dl className="mt-2 space-y-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                  <div>
+                    <dt className="inline font-semibold text-slate-800 dark:text-slate-200">Inputs: </dt>
+                    <dd className="inline">{op.inputs}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold text-slate-800 dark:text-slate-200">Rule: </dt>
+                    <dd className="inline">{op.rule}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold text-slate-800 dark:text-slate-200">Output: </dt>
+                    <dd className="inline">{op.output}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-semibold text-slate-800 dark:text-slate-200">Why: </dt>
+                    <dd className="inline">{op.why}</dd>
+                  </div>
+                </dl>
+                {op.flags.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {op.flags.map((flag) => (
+                      <span
+                        key={flag}
+                        className="rounded-sm bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:bg-amber-500/20 dark:text-amber-300"
+                      >
+                        {flag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Assumption Register */}
       <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-[#111827]">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
           <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-white">
             <CheckCircle2 className="h-3.5 w-3.5 text-[#3085D2]" />
             Financial &amp; Agronomic Assumption Register ({assumptions.length} entries)
@@ -584,11 +762,12 @@ export const MonteCarloRiskTab: React.FC = () => {
             <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-[#0F172A] dark:text-slate-400">
               <tr>
                 <th className="px-4 py-2.5">ID</th>
-                <th className="px-3 py-2.5">Category</th>
                 <th className="px-3 py-2.5">Parameter</th>
                 <th className="px-3 py-2.5">Active Value</th>
-                <th className="px-3 py-2.5">Provenance</th>
-                <th className="px-4 py-2.5">Source Note</th>
+                <th className="px-3 py-2.5">Source / Status</th>
+                <th className="px-3 py-2.5">Owner · Date</th>
+                <th className="px-3 py-2.5">Conf.</th>
+                <th className="px-4 py-2.5">Note</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -597,24 +776,37 @@ export const MonteCarloRiskTab: React.FC = () => {
                   <td className="px-4 py-2 font-mono text-[11px] font-semibold text-slate-500">
                     {a.id}
                   </td>
-                  <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{a.category}</td>
                   <td className="px-3 py-2 font-semibold text-slate-900 dark:text-white">
                     {a.parameter}
                   </td>
                   <td className="px-3 py-2 font-mono text-[11px] text-[#3085D2]">{a.value}</td>
                   <td className="px-3 py-2">
+                    {a.needsSource ? (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-300">
+                        <AlertTriangle className="h-3 w-3" />
+                        needs source
+                      </span>
+                    ) : (
+                      <span className="inline-flex rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        {a.source}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300">
+                    <div>{a.owner}</div>
+                    <div className="font-mono text-[10px] text-slate-400">{a.date}</div>
+                  </td>
+                  <td className="px-3 py-2">
                     <span
-                      className={`inline-flex rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                        a.status === 'Verified Local'
+                      className={`inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                        a.confidence === 'High'
                           ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                          : a.status === 'DSSA Lab'
+                          : a.confidence === 'Medium'
                           ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
-                          : a.status === 'Market Ref'
-                          ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                          : 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
+                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                       }`}
                     >
-                      {a.status}
+                      {a.confidence}
                     </span>
                   </td>
                   <td className="px-4 py-2 text-[11px] text-slate-500 dark:text-slate-400">

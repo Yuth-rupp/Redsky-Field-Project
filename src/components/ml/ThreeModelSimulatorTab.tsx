@@ -17,7 +17,7 @@ import {
   SIMULATOR_PRESETS,
   type ChainedSimulatorInputs,
 } from '../../data/scientificData';
-import { INITIAL_TRUTH } from '../../lib/truthLoader';
+import { useTruth } from '../../lib/useTruth';
 import { useFarmState } from '../../hooks/useFarmState';
 import { formatSignedUsd, formatUsd } from '../../utils/calculations';
 
@@ -109,6 +109,10 @@ interface ShapDriver {
 export const ThreeModelSimulatorTab: React.FC<ThreeModelSimulatorTabProps> = ({
   onOpenBenchmarks,
 }) => {
+  const { truth } = useTruth();
+  const m1 = truth.external_benchmarks.model1_pod_weight;
+  const m2 = truth.external_benchmarks.model2_early_fruits;
+  const m3 = truth.external_benchmarks.model3_tuned_extra_trees;
   const {
     simulatorInputs: inp,
     setSimulatorInputs: setInp,
@@ -145,7 +149,7 @@ export const ThreeModelSimulatorTab: React.FC<ThreeModelSimulatorTabProps> = ({
       {
         id: 'et',
         name: 'Cat A · Tuned Extra Trees',
-        role: `External ref (Holdout R² ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2})`,
+        role: `External ref (Holdout R² ${m3.test_r2})`,
         pred: extraTreesPred,
         low: Math.max(800, Math.round(extraTreesPred - halfSpan * 0.72)),
         high: Math.round(extraTreesPred + halfSpan * 0.78),
@@ -155,7 +159,7 @@ export const ThreeModelSimulatorTab: React.FC<ThreeModelSimulatorTabProps> = ({
       {
         id: 'rf',
         name: 'Cat B · Random Forest Ensemble',
-        role: 'High-Maturity Check (CV R² 0.928)',
+        role: `High-Maturity Check (Ext. CV R² ${m3.rf_cv_r2})`,
         pred: rfPred,
         low: Math.max(800, Math.round(rfPred - halfSpan * 0.82)),
         high: Math.round(rfPred + halfSpan * 0.86),
@@ -165,7 +169,7 @@ export const ThreeModelSimulatorTab: React.FC<ThreeModelSimulatorTabProps> = ({
       {
         id: 'ridge',
         name: 'Linear Ridge Baseline',
-        role: 'Additive Linear Reference (CV R² 0.867)',
+        role: `Additive Linear Ref (Ext. CV R² ${m3.ridge_cv_r2})`,
         pred: ridgePred,
         low: Math.max(600, Math.round(ridgePred - halfSpan * 1.08)),
         high: Math.round(ridgePred + halfSpan * 1.12),
@@ -409,7 +413,7 @@ export const ThreeModelSimulatorTab: React.FC<ThreeModelSimulatorTabProps> = ({
                   <div className="mt-1 flex justify-between text-[10px] text-slate-400">
                     <span>0.25 ha</span>
                     <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                      Std: 0.89 ha
+                      Std: {truth.farm.ha_per_block_fixture} ha
                     </span>
                   </div>
                 </div>
@@ -673,7 +677,7 @@ export const ThreeModelSimulatorTab: React.FC<ThreeModelSimulatorTabProps> = ({
                     Stage 1 · Early SFV / Pod
                   </span>
                   <span className="rounded-full bg-[#EFF6FF] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#256DB0] dark:bg-sky-500/15 dark:text-sky-300">
-                    R² 0.97
+                    R² {m1.r2} (ext.)
                   </span>
                 </div>
                 <div className="mt-2.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
@@ -681,7 +685,7 @@ export const ThreeModelSimulatorTab: React.FC<ThreeModelSimulatorTabProps> = ({
                   <span className="text-xs font-medium text-slate-400">g/pod</span>
                 </div>
                 <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  WorldVeg N=899 morphology prior
+                  WorldVeg N={m1.sample_n} ext. benchmark
                 </div>
                 <span className="pointer-events-none absolute -right-3 top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-[#3085D2] shadow-xs dark:border-slate-700 dark:bg-slate-900 md:flex">
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -695,7 +699,7 @@ export const ThreeModelSimulatorTab: React.FC<ThreeModelSimulatorTabProps> = ({
                     Stage 2 · Mid SFV / 60-DAT
                   </span>
                   <span className="rounded-full bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                    {out.model2IsManual ? 'Manual' : 'R² 0.69'}
+                    {out.model2IsManual ? 'Manual' : `R² ${m2.r2} (ext.)`}
                   </span>
                 </div>
                 <div className="mt-2.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
@@ -703,7 +707,7 @@ export const ThreeModelSimulatorTab: React.FC<ThreeModelSimulatorTabProps> = ({
                   <span className="text-xs font-medium text-slate-400">fruits/plt</span>
                 </div>
                 <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  {out.model2IsManual ? 'Field count override active' : 'DNTY + NASA POWER (N=66)'}
+                  {out.model2IsManual ? 'Field count override active' : `DNTY + NASA POWER (N=${m2.sample_n}, ext.)`}
                 </div>
                 <span className="pointer-events-none absolute -right-3 top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-[#3085D2] shadow-xs dark:border-slate-700 dark:bg-slate-900 md:flex">
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -717,7 +721,7 @@ export const ThreeModelSimulatorTab: React.FC<ThreeModelSimulatorTabProps> = ({
                     Stage 3 · Harvest 1 P50
                   </span>
                   <span className="rounded-full bg-[#D0F24B] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#17242B]">
-                    Ext R² {INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2}
+                    Ext R² {m3.test_r2}
                   </span>
                 </div>
                 <div className="mt-2.5 text-2xl font-bold tabular-nums text-slate-900 dark:text-white">

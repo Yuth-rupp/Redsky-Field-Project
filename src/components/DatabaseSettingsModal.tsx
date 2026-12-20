@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Database, RefreshCw, Server, X } from 'lucide-react';
 import { useFarmState } from '../hooks/useFarmState';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 export const DatabaseSettingsModal: React.FC = () => {
   const {
@@ -14,6 +15,9 @@ export const DatabaseSettingsModal: React.FC = () => {
     setPollingIntervalSec,
     tableStats,
   } = useFarmState();
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, dbModalOpen, () => setDbModalOpen(false));
 
   const [inputUrl, setInputUrl] = useState(apiUrl);
   const [testing, setTesting] = useState(false);
@@ -34,6 +38,7 @@ export const DatabaseSettingsModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs">
       <div
+        ref={dialogRef}
         className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#0F172A]"
         role="dialog"
         aria-modal="true"

@@ -16,13 +16,17 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  Smartphone,
   Sprout,
   TableProperties,
   X,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { WORKSPACE_META } from '../data/farmData';
 import type { WorkspaceId } from '../data/farmTypes';
 import { useFarmState } from '../hooks/useFarmState';
+import { BUNDLED_MANIFEST } from '../lib/mlArtifactsLoader';
+import { useTruth } from '../lib/useTruth';
 
 const ICON_MAP: Record<WorkspaceId, React.FC<{ className?: string }>> = {
   executive: LayoutDashboard,
@@ -35,9 +39,16 @@ const ICON_MAP: Record<WorkspaceId, React.FC<{ className?: string }>> = {
 interface SidebarProps {
   onReturnToHero?: () => void;
   onReplayIntro?: () => void;
+  onEnterFieldMode?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ onReturnToHero, onReplayIntro }) => {
+export const Sidebar: React.FC<SidebarProps> = ({
+  onReturnToHero,
+  onReplayIntro,
+  onEnterFieldMode,
+}) => {
+  const { t } = useTranslation();
+  const { truth } = useTruth();
   const {
     activeWorkspace,
     setActiveWorkspace,
@@ -89,7 +100,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onReturnToHero, onReplayIntro 
     }
     if (id === 'blocks' && estateHeadlines.weighedBlocksCount > 0) {
       return {
-        text: `${estateHeadlines.weighedBlocksCount}/98`,
+        text: `${estateHeadlines.weighedBlocksCount}/${truth.farm.planted_blocks}`,
         tone: 'emerald',
       };
     }
@@ -180,7 +191,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onReturnToHero, onReplayIntro 
               <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center">
                 <div className="rounded-lg bg-slate-50 px-2 py-1.5 dark:bg-slate-800/70">
                   <div className="text-xs font-bold tabular-nums text-slate-900 dark:text-white">
-                    10
+                    {truth.farm.zones_count}
                   </div>
                   <div className="text-[10px] text-slate-500 dark:text-slate-400">Zones</div>
                 </div>
@@ -246,7 +257,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onReturnToHero, onReplayIntro 
                   />
                   {!collapsed && (
                     <>
-                      <span className="flex-1 whitespace-nowrap">{item.label}</span>
+                      <span className="flex-1 whitespace-nowrap">{t(`nav.${item.id}`, item.label)}</span>
                       {badge && (
                         <span
                           className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
@@ -271,6 +282,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ onReturnToHero, onReplayIntro 
               );
             })}
           </div>
+          {onEnterFieldMode && (
+            <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onEnterFieldMode();
+                }}
+                title={collapsed ? t('app.fieldMode') : undefined}
+                className={`flex w-full items-center gap-2.5 rounded-lg py-2 text-left text-[13px] font-medium text-emerald-700 transition-colors hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-500/10 ${
+                  collapsed ? 'justify-center px-2' : 'pl-3.5 pr-2.5'
+                }`}
+              >
+                <Smartphone className="h-4 w-4 shrink-0" />
+                {!collapsed && <span className="truncate">{t('app.fieldMode')}</span>}
+              </button>
+            </div>
+          )}
         </nav>
 
         {/* Bottom Operator Profile & System Controls Card */}
@@ -460,6 +489,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ onReturnToHero, onReplayIntro 
               </button>
             )}
           </div>
+          {!collapsed && (
+            <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 font-mono text-[10px] text-slate-400 dark:border-slate-800/80 dark:text-slate-500">
+              <span>Manifest</span>
+              <span title={`Manifest: ${BUNDLED_MANIFEST.manifest_hash} | Truth: ${truth.data_hash}`}>
+                {BUNDLED_MANIFEST.manifest_hash.slice(0, 8)}
+              </span>
+            </div>
+          )}
         </div>
       </div>
     );

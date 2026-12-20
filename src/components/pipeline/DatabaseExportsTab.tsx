@@ -11,23 +11,12 @@ import {
 } from 'lucide-react';
 import { PRODUCTION_MODELS, PROJECT_PHASES } from '../../data/farmData';
 import { useFarmState } from '../../hooks/useFarmState';
+import { useTruth } from '../../lib/useTruth';
 import { downloadCsvFile, formatUsd } from '../../utils/calculations';
-import {
-  buildExecutiveBoardMarkdown,
-  downloadMarkdownFile,
-  exportMasterExcelWorkbook,
-} from '../../utils/xlsxExport';
-
-const SYNC_STEPS = [
-  'Verifying field workbook checksums',
-  'Running 113-block schema & anomaly reconciliation',
-  'Updating 3-Model P10–P90 yield projections',
-  'Reconciling DSSA soil-lab nutrient savings',
-  'Refreshing 10-month treasury cashflow & sensitivity',
-  'Syncing Open-Meteo 7-day harvest weather forecast',
-];
+import { buildExecutiveBoardMarkdown, downloadMarkdownFile } from '../../utils/briefExport';
 
 export const DatabaseExportsTab: React.FC = () => {
+  const { truth } = useTruth();
   const {
     apiUrl,
     updateApiUrl,
@@ -56,6 +45,15 @@ export const DatabaseExportsTab: React.FC = () => {
     addToast,
   } = useFarmState();
 
+  const SYNC_STEPS = [
+    'Verifying field workbook checksums',
+    `Running ${truth.farm.mapped_blocks}-block schema & anomaly reconciliation`,
+    'Updating 3-Model P10–P90 yield projections',
+    'Reconciling DSSA soil-lab nutrient savings',
+    'Refreshing 10-month treasury cashflow & sensitivity',
+    'Syncing Open-Meteo 7-day harvest weather forecast',
+  ];
+
   const [urlDraft, setUrlDraft] = useState(apiUrl);
   const [testingUrl, setTestingUrl] = useState(false);
   const [syncRunning, setSyncRunning] = useState(false);
@@ -63,6 +61,7 @@ export const DatabaseExportsTab: React.FC = () => {
   const snapshotInputRef = useRef<HTMLInputElement>(null);
 
   const exportPayload = {
+    truth,
     cashflow,
     blocks: enrichedBlocks,
     zones,
@@ -97,10 +96,12 @@ export const DatabaseExportsTab: React.FC = () => {
   };
 
   const handleExportMasterXlsx = () => {
-    exportMasterExcelWorkbook(exportPayload);
+    void import('../../utils/xlsxExport').then(({ exportMasterExcelWorkbook }) =>
+      exportMasterExcelWorkbook(exportPayload)
+    );
     addToast(
       'Master Workbook Exported',
-      'Generated 9-sheet Red Sky 86 Excel workbook from active session state.',
+      `Generated ${truth.workbook.base_sheets_count}-sheet Red Sky 86 Excel workbook from active session state.`,
       'local'
     );
   };
@@ -133,7 +134,7 @@ export const DatabaseExportsTab: React.FC = () => {
         b.pestRiskLevel,
       ])
     );
-    addToast('Predictions Exported', 'Downloaded 113-block yield forecast CSV.', 'info');
+    addToast('Predictions Exported', `Downloaded ${truth.farm.mapped_blocks}-block yield forecast CSV.`, 'info');
   };
 
   const handleDownloadBriefMarkdown = () => {
@@ -175,7 +176,7 @@ export const DatabaseExportsTab: React.FC = () => {
               Master Agronomic &amp; Cashflow Workbook
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              9-sheet Excel workbook with Executive Summary, Zone P10–P90 Forecasts, 8-Model Benchmarks, Stage 8 Verification, Cashflow, 113 Blocks, and Soil Lab.
+              {truth.workbook.base_sheets_count}-sheet Excel workbook with Executive Summary, Zone P10–P90 Forecasts, 8-Model Benchmarks, Stage 8 Verification, Cashflow, {truth.farm.mapped_blocks} Blocks, and Soil Lab.
             </p>
           </div>
           <button
@@ -225,10 +226,10 @@ export const DatabaseExportsTab: React.FC = () => {
               <Database className="h-4 w-4" />
             </div>
             <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-white">
-              113-Block Yield Predictions CSV
+              {truth.farm.mapped_blocks}-Block Yield Predictions CSV
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Flat CSV export of all 113 blocks including active overrides, DAT age, survival rates, projected kg/ha, and pest risk ratings.
+              Flat CSV export of all {truth.farm.mapped_blocks} blocks including active overrides, DAT age, survival rates, projected kg/ha, and pest risk ratings.
             </p>
           </div>
           <button

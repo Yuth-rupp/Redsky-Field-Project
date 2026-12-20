@@ -6,6 +6,7 @@ import {
   CloudRain,
   Compass,
   Droplets,
+  Globe,
   GraduationCap,
   History,
   Menu,
@@ -15,22 +16,28 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
+  Smartphone,
   Sparkles,
   Sun,
   Thermometer,
   Wind,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { WORKSPACE_META } from '../data/farmData';
-import { INITIAL_TRUTH } from '../lib/truthLoader';
+import { setAppLanguage } from '../i18n';
+import { useTruth } from '../lib/useTruth';
 import { useFarmState } from '../hooks/useFarmState';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopBarProps {
   onReturnToHero?: () => void;
   onReplayIntro?: () => void;
+  onToggleFieldMode?: () => void;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ onReturnToHero }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onReturnToHero, onToggleFieldMode }) => {
+  const { t, i18n } = useTranslation();
+  const { truth } = useTruth();
   const {
     activeWorkspace,
     navigateTo,
@@ -124,8 +131,8 @@ export const TopBar: React.FC<TopBarProps> = ({ onReturnToHero }) => {
       : []),
     {
       id: 'n-qaqc',
-      title: `${INITIAL_TRUTH.data_quality.anomalies_repaired.toLocaleString('en-US')} QA/QC Repairs Verified`,
-      detail: '100.0% post-clean completeness across 113 estate blocks with 0 duplicate rows.',
+      title: `${truth.data_quality.anomalies_repaired.toLocaleString('en-US')} QA/QC Repairs Verified`,
+      detail: `${truth.data_quality.post_clean_completeness_pct.toFixed(1)}% post-clean completeness across ${truth.farm.mapped_blocks} estate blocks with ${truth.data_quality.duplicate_records} duplicate rows.`,
       tone: 'emerald' as const,
       target: 'data' as const,
       subTab: 'pipeline',
@@ -448,11 +455,39 @@ export const TopBar: React.FC<TopBarProps> = ({ onReturnToHero }) => {
             )}
           </div>
 
+          {/* Field Mode Toggle (Mobile 360px ops view) */}
+          {onToggleFieldMode && (
+            <button
+              type="button"
+              onClick={onToggleFieldMode}
+              title={t('app.fieldMode')}
+              aria-label={t('app.fieldMode')}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors hover:border-[#3085D2]/40 hover:bg-[#EFF6FF] hover:text-[#256DB0] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <Smartphone className="h-3.5 w-3.5 text-[#3085D2]" />
+              <span className="hidden lg:inline">{t('app.fieldMode')}</span>
+            </button>
+          )}
+
+          {/* EN / ខ្មែរ Language Toggle */}
+          <button
+            type="button"
+            onClick={() => setAppLanguage(i18n.language === 'km' ? 'en' : 'km')}
+            title={t('app.languageToggle')}
+            aria-label={t('app.languageToggle')}
+            data-testid="lang-toggle"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 whitespace-nowrap transition-colors hover:border-[#3085D2]/40 hover:bg-[#EFF6FF] hover:text-[#256DB0] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Globe className="h-3.5 w-3.5 text-[#3085D2]" />
+            <span>{i18n.language === 'km' ? 'ខ្មែរ' : 'EN'}</span>
+          </button>
+
           {/* Theme Toggle */}
           <button
             type="button"
             onClick={toggleDarkMode}
             title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={t('app.darkMode')}
             className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 transition-colors hover:border-sky-300 hover:bg-[#EFF6FF] hover:text-[#256DB0] dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
@@ -465,7 +500,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onReturnToHero }) => {
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#0F172A] px-3.5 text-xs font-semibold text-white whitespace-nowrap shadow-xs transition-all hover:bg-[#1E293B] dark:bg-sky-500/20 dark:text-sky-100 dark:ring-1 dark:ring-sky-400/35 dark:hover:bg-sky-500/30"
           >
             <Sparkles className="h-3.5 w-3.5 text-[#38BDF8]" />
-            <span className="hidden sm:inline">Red Sky AI</span>
+            <span className="hidden sm:inline">{t('app.copilot')}</span>
           </button>
         </div>
       </div>

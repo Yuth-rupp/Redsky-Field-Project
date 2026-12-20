@@ -1,4 +1,6 @@
+import { FARM } from '../lib/farmConstants';
 import { INITIAL_TRUTH } from '../lib/truthLoader';
+import type { TruthArtifact } from '../lib/truthSchema';
 import type {
   CellRepairExample,
   CvMetricRow,
@@ -17,15 +19,15 @@ import type {
 } from './farmTypes';
 
 export const AGRONOMIC_CONSTANTS = {
-  totalFarmHa: 100.0,
-  totalBlocksAll: 113,
-  plantedBlocksBase: 98,
-  idleBlocksBase: 15,
-  haPerBlock: 100.0 / 113,
-  plantedHaBase: (98 * 100.0) / 113,
-  idleHaBase: (15 * 100.0) / 113,
-  densityDoubleRow: 48000,
-  densitySingleRow: 36000,
+  totalFarmHa: FARM.totalAreaHa,
+  totalBlocksAll: FARM.mappedBlocks,
+  plantedBlocksBase: FARM.plantedBlocks,
+  idleBlocksBase: FARM.idleBlocks,
+  haPerBlock: FARM.haPerBlockExact,
+  plantedHaBase: FARM.plantedAreaHa,
+  idleHaBase: FARM.idleAreaHa,
+  densityDoubleRow: FARM.densityDoubleRow,
+  densitySingleRow: FARM.densitySingleRow,
   idealRefVolCm3: 79.21797204094054,
   guideSfvMidCm3: 2.4755422861052816,
   p95MktFruits: 32.00025,
@@ -491,71 +493,79 @@ export const ZONE_GEO_POLYGONS: ZoneGeoPolygon[] = [
   { zone: 10, category: 'B', center: [12.1758, 104.3418], bounds: [[12.1735, 104.3393], [12.1781, 104.3443]] },
 ];
 
-export const ETL_AUDIT_SUMMARY = {
-  sourceWorkbook: INITIAL_TRUTH.data_quality.source_workbook,
-  sourceSheet: 'D1. QAQC Raw Data',
-  rawRowsScanned: INITIAL_TRUTH.data_quality.raw_rows_scanned,
-  rawCellsScanned: INITIAL_TRUTH.data_quality.raw_cells_scanned,
-  validFarmBlocks: INITIAL_TRUTH.farm.mapped_blocks,
-  plantedBlocks: INITIAL_TRUTH.farm.planted_blocks,
-  unplantedBlocks: INITIAL_TRUTH.farm.idle_blocks,
-  orphanRowsQuarantined: INITIAL_TRUTH.data_quality.orphan_rows_quarantined,
-  totalAnomaliesRepaired: INITIAL_TRUTH.data_quality.anomalies_repaired,
-  deterministicRulesCount: INITIAL_TRUTH.data_quality.rules_count,
-  rawCellIntegrityPct: 96.07,
-  postCleanHealthPct: INITIAL_TRUTH.data_quality.post_clean_completeness_pct,
-};
+export function buildEtlAuditSummary(truth: TruthArtifact) {
+  return {
+    sourceWorkbook: truth.data_quality.source_workbook,
+    sourceSheet: 'D1. QAQC Raw Data',
+    rawRowsScanned: truth.data_quality.raw_rows_scanned,
+    rawCellsScanned: truth.data_quality.raw_cells_scanned,
+    validFarmBlocks: truth.farm.mapped_blocks,
+    plantedBlocks: truth.farm.planted_blocks,
+    unplantedBlocks: truth.farm.idle_blocks,
+    orphanRowsQuarantined: truth.data_quality.orphan_rows_quarantined,
+    totalAnomaliesRepaired: truth.data_quality.anomalies_repaired,
+    deterministicRulesCount: truth.data_quality.rules_count,
+    rawCellIntegrityPct: 96.07,
+    postCleanHealthPct: truth.data_quality.post_clean_completeness_pct,
+  };
+}
 
-export const PIPELINE_ARCHITECTURE_STAGES = [
-  {
-    id: 'raw',
-    title: 'Raw QA/QC Excel',
-    records: `${INITIAL_TRUTH.data_quality.raw_rows_scanned} rows · ${INITIAL_TRUTH.data_quality.raw_cells_scanned.toLocaleString('en-US')} cells`,
-    status: 'pass' as const,
-    latency: '0.42s',
-    detail: `${INITIAL_TRUTH.data_quality.source_workbook} (D1. QAQC Raw Data)`,
-  },
-  {
-    id: 'schema',
-    title: 'Schema Validation',
-    records: `${INITIAL_TRUTH.farm.mapped_blocks} valid · ${INITIAL_TRUTH.data_quality.orphan_rows_quarantined} quarantined`,
-    status: 'pass' as const,
-    latency: '0.18s',
-    detail: 'raw_column_schema.csv strict mapping & spacer isolation',
-  },
-  {
-    id: 'anomaly',
-    title: 'Outlier & Anomaly Audit',
-    records: `${INITIAL_TRUTH.data_quality.anomalies_repaired.toLocaleString('en-US')} cells repaired`,
-    status: 'warn' as const,
-    latency: '0.61s',
-    detail: `${INITIAL_TRUTH.data_quality.rules_count} deterministic rules (year-1900 dates, #REF!, 20-vs-50 headers)`,
-  },
-  {
-    id: 'features',
-    title: 'Feature Engineering',
-    records: '18 agronomic traits + CV',
-    status: 'pass' as const,
-    latency: '0.35s',
-    detail: 'Height/canopy/vigor CV, SFV cone approximation, YRI ratios',
-  },
-  {
-    id: 'ml',
-    title: '3-Model Yield & QA/QC Artifacts',
-    records: `Transfer ET (R² ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2}, ext. benchmark) · 6 Cat A/B QA/QC artifacts`,
-    status: 'pass' as const,
-    latency: '0.84s',
-    detail: 'Chained 3-Model P10–P90 inference + Internal QA/QC Feature-Stage Artifacts (Category A/B)',
-  },
-  {
-    id: 'finance',
-    title: 'Financial Treasury Sync',
-    records: '10-month ledger · 5×5 matrix',
-    status: 'pass' as const,
-    latency: '0.12s',
-    detail: 'Soil-adjusted OPEX, 5-pick harvest inflows & stress testing',
-  },
-];
+export const ETL_AUDIT_SUMMARY = buildEtlAuditSummary(INITIAL_TRUTH);
+
+export function buildPipelineArchitectureStages(truth: TruthArtifact) {
+  return [
+    {
+      id: 'raw',
+      title: 'Raw QA/QC Excel',
+      records: `${truth.data_quality.raw_rows_scanned} rows · ${truth.data_quality.raw_cells_scanned.toLocaleString('en-US')} cells`,
+      status: 'pass' as const,
+      latency: '0.42s',
+      detail: `${truth.data_quality.source_workbook} (D1. QAQC Raw Data)`,
+    },
+    {
+      id: 'schema',
+      title: 'Schema Validation',
+      records: `${truth.farm.mapped_blocks} valid · ${truth.data_quality.orphan_rows_quarantined} quarantined`,
+      status: 'pass' as const,
+      latency: '0.18s',
+      detail: 'raw_column_schema.csv strict mapping & spacer isolation',
+    },
+    {
+      id: 'anomaly',
+      title: 'Outlier & Anomaly Audit',
+      records: `${truth.data_quality.anomalies_repaired.toLocaleString('en-US')} cells repaired`,
+      status: 'warn' as const,
+      latency: '0.61s',
+      detail: `${truth.data_quality.rules_count} deterministic rules (year-1900 dates, #REF!, 20-vs-50 headers)`,
+    },
+    {
+      id: 'features',
+      title: 'Feature Engineering',
+      records: '18 agronomic traits + CV',
+      status: 'pass' as const,
+      latency: '0.35s',
+      detail: 'Height/canopy/vigor CV, SFV cone approximation, YRI ratios',
+    },
+    {
+      id: 'ml',
+      title: 'Reconciled Yield & QA/QC Artifacts',
+      records: `Ext. ref ET (R² ${truth.external_benchmarks.model3_tuned_extra_trees.test_r2}) · 6 Cat A/B QA/QC artifacts`,
+      status: 'pass' as const,
+      latency: '0.84s',
+      detail: 'Reconciled Local + Transfer P10–P90 envelope + Internal QA/QC Feature-Stage Artifacts',
+    },
+    {
+      id: 'finance',
+      title: 'Financial Treasury Sync',
+      records: '10-month ledger · 5×5 matrix',
+      status: 'pass' as const,
+      latency: '0.12s',
+      detail: 'Soil-adjusted OPEX, reconciled harvest inflows & stress testing',
+    },
+  ];
+}
+
+export const PIPELINE_ARCHITECTURE_STAGES = buildPipelineArchitectureStages(INITIAL_TRUTH);
 
 export const STAGE_FUNNEL_STEPS: StageFunnelStep[] = [
   {
@@ -629,6 +639,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Discarded broken serial formulas; reconstructed expected inspection date = planting_date + 7 × week.',
     exampleCells: 'JG7; JK7; JN7; JP7; JR7',
+    beforeExample: '16/03/1900 (=IF(F8="",...,F8+56))',
+    afterExample: '2026-09-17 (planting_date + 56d)',
   },
   {
     code: 'STAGE_DATE_WRONG_ROW_FORMULA',
@@ -642,6 +654,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Blanked corrupted D{row-1} formula dates and recalculated exact stage windows from each block’s own planting_date + DAT.',
     exampleCells: 'HO8; HT8; IR8; HO9; HT9',
+    beforeExample: '=D7+60 (reads prior row block date)',
+    afterExample: 'planting_date[row]+60d (own row)',
   },
   {
     code: 'FRUIT_SAMPLE_SUM_20_VS_HEADER_50',
@@ -655,6 +669,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Normalized true-to-type and upright fruit percentages against the true observed 20-fruit denominator.',
     exampleCells: 'FO7:FQ7; FS7:FU7; FO8:FQ8',
+    beforeExample: '18/50 = 36% (wrong 50-fruit header)',
+    afterExample: '18/20 = 90% (observed denominator)',
   },
   {
     code: 'MISSING_PLANTING_DATE',
@@ -668,6 +684,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Retained with has_planting_date=False (Idle Reserve status) and separated from active harvest totals until simulated or planted.',
     exampleCells: 'D43; D44; D45; D53; D59',
+    beforeExample: 'planting_date = "" (treated as 0 t/ha active)',
+    afterExample: 'status=idle, has_planting_date=False',
   },
   {
     code: 'COUNT_SUM_NOT_20_NEW_GROWTH',
@@ -681,6 +699,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Normalized upright growth % by observed plant count sum and flagged new_growth_sum_valid=False.',
     exampleCells: 'P38:Q38; P108:Q108; P112:Q112',
+    beforeExample: 'upright=16, wilted=3 (sum 19/20)',
+    afterExample: '84.2% (16/19), sum_valid=False',
   },
   {
     code: 'COUNT_SUM_NOT_20_SEEDLING_HEALTH',
@@ -694,6 +714,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Re-scaled healthy seedling % against actual observed total and flagged for nursery QA review.',
     exampleCells: 'I68:K68; I109:K109; I111:K111',
+    beforeExample: '15+3+1 = 19 plants (sum ≠ 20)',
+    afterExample: '78.9% healthy (15/19), QA flagged',
   },
   {
     code: 'FRACTIONAL_DISCRETE_COUNT',
@@ -707,6 +729,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Retained numeric proportion for ratios and flagged discrete integer violation in audit log.',
     exampleCells: 'F24; G24; F26; G26; F30',
+    beforeExample: '14.5 plants (non-integer count)',
+    afterExample: 'ratio kept, discrete_violation=True',
   },
   {
     code: 'ORPHAN_ROW_MISSING_BLOCK_ID',
@@ -720,6 +744,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Quarantined all 4 spacer rows from blocks_wide_clean while logging raw coordinates in audit trail.',
     exampleCells: 'C19; C28; C52; C65',
+    beforeExample: 'block_id="", stray numeric values',
+    afterExample: 'Quarantined to orphan_rows audit',
   },
   {
     code: 'STAGE_DATE_FORMULA_ERROR',
@@ -733,6 +759,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Stripped Excel error literals and reconstructed exact 60/75/90 DAT dates from planting_date.',
     exampleCells: 'HO108; HT108; IR108; KK108',
+    beforeExample: '#REF! / #VALUE! literal',
+    afterExample: 'Rebuilt from planting_date + DAT',
   },
   {
     code: 'STRAY_VALUE_IN_SEPARATOR_COL',
@@ -746,6 +774,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Ignored unlabeled separator columns during schema mapping and logged coordinates.',
     exampleCells: 'L68; GS68; L69; EP71',
+    beforeExample: 'Unlabeled col L68 = 12',
+    afterExample: 'Excluded from schema, logged coord',
   },
   {
     code: 'COUNT_SUM_NOT_20_SEEDLING_LEAF_STAGE',
@@ -759,6 +789,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Normalized 4–5 leaf stage % by observed denominator and flagged row.',
     exampleCells: 'F30:H30; F36:H36; F92:H92',
+    beforeExample: 'leaf counts sum = 18 (≠ 20)',
+    afterExample: 'Normalized by 18, flagged QA',
   },
   {
     code: 'PLANT_VALUE_OUT_OF_RANGE',
@@ -772,6 +804,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Masked out-of-bounds Capsicum trait values to NaN prior to mean/SD/CV aggregation.',
     exampleCells: 'GV34; HK34; HL71',
+    beforeExample: 'height_cm = 480 cm (typo)',
+    afterExample: 'Masked to NaN before aggregation',
   },
   {
     code: 'COUNT_SUM_NOT_20_PLANT_SURVIVAL',
@@ -785,6 +819,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Marked survival QC band UNVERIFIED and imputed Category median (90%) for ML modeling.',
     exampleCells: 'N98:O98; N126:O126',
+    beforeExample: 'alive + dead = 19 (≠ 20)',
+    afterExample: 'QC=UNVERIFIED, median 90% imputed',
   },
   {
     code: 'INVISIBLE_CHAR_IN_NUMERIC',
@@ -798,6 +834,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Sanitized non-numeric Unicode/whitespace string to clean NaN slot.',
     exampleCells: 'V99',
+    beforeExample: '"\\u00a0" (NBSP string)',
+    afterExample: 'NaN (clean numeric slot)',
   },
   {
     code: 'ASTERISK_BLOCK_ID',
@@ -811,6 +849,8 @@ export const ETL_ANOMALY_RULES: EtlAnomalyRule[] = [
     technicalAction:
       'Preserved block_id and set is_flagged_block_id=True for field QA follow-up.',
     exampleCells: 'C45',
+    beforeExample: 'block_id = "B11*" (unflagged)',
+    afterExample: 'B11*, is_flagged_block_id=True',
   },
 ];
 
@@ -1038,21 +1078,21 @@ export const PROJECT_PHASES: ProjectPhase[] = [
     name: 'Phase 1 · Raw Field Sheet Discovery & Schema Mapping',
     progressPct: 100,
     status: 'complete',
-    summary: 'Audited 40,590 cells across 129 raw rows and mapped 113 valid blocks across 10 irrigation zones.',
+    summary: `Audited ${INITIAL_TRUTH.data_quality.raw_cells_scanned.toLocaleString('en-US')} cells across ${INITIAL_TRUTH.data_quality.raw_rows_scanned} raw rows and mapped ${INITIAL_TRUTH.farm.mapped_blocks} valid blocks across ${INITIAL_TRUTH.farm.zones_count} irrigation zones.`,
   },
   {
     id: 'p2',
-    name: 'Phase 2 · Deterministic ETL Cleaning Pipeline (15 Rules)',
+    name: `Phase 2 · Deterministic ETL Cleaning Pipeline (${INITIAL_TRUTH.data_quality.rules_count} Rules)`,
     progressPct: 100,
     status: 'complete',
     summary: `Repaired ${INITIAL_TRUTH.data_quality.anomalies_repaired.toLocaleString('en-US')} anomalies (year-1900 pest dates, off-by-one formulas, 20-vs-50 fruit headers, #REF! bugs).`,
   },
   {
     id: 'p3',
-    name: 'Phase 3 · 3-Model Yield Engine & Internal QA/QC Artifacts',
+    name: 'Phase 3 · Reconciled Yield Engine & Internal QA/QC Artifacts',
     progressPct: 100,
     status: 'complete',
-    summary: `Integrated 3-Model P10–P90 transfer prior (external benchmark R² = ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2}, not reproduced here) plus local QA/QC artifacts (Cat A/B).`,
+    summary: `Reconciled local decomposed volume with external transfer prior (ext. benchmark R² = ${INITIAL_TRUTH.external_benchmarks.model3_tuned_extra_trees.test_r2}, not reproduced here) plus local QA/QC artifacts (Cat A/B).`,
   },
   {
     id: 'p4',
@@ -1070,7 +1110,7 @@ export const PROJECT_PHASES: ProjectPhase[] = [
   },
   {
     id: 'p6',
-    name: 'Phase 6 · Live Field Harvest Calibration & 100-ha Expansion',
+    name: `Phase 6 · Live Field Harvest Calibration & ${INITIAL_TRUTH.farm.total_area_ha}-ha Expansion`,
     progressPct: 35,
     status: 'active',
     summary: 'Weighted 35% complete — live actual harvest logging and idle-block expansion rollout underway.',
@@ -1081,9 +1121,9 @@ export const PROJECT_PHASES: ProjectPhase[] = [
         detail: 'Field supervisors recording scale weights per block to replace ML forecasts with actual kg.',
       },
       {
-        label: '6B · 15 Idle Blocks Expansion & CamSIS GPS',
+        label: `6B · ${INITIAL_TRUTH.farm.idle_blocks} Idle Blocks Expansion & CamSIS GPS`,
         pct: 25,
-        detail: 'Preparing 13.27 ha reserve blocks (+230.9 t / +$180.4k potential) and GPS polygon verification.',
+        detail: `Preparing ${INITIAL_TRUTH.farm.idle_area_ha.toFixed(2)} ha reserve blocks and GPS polygon verification.`,
       },
     ],
   },
@@ -1102,14 +1142,14 @@ export const WORKSPACE_META = [
     group: 'Operations',
     label: 'Blocks & Harvest',
     shortLabel: 'Blocks',
-    subtitle: '98 planted & 15 unplanted blocks, overrides, and Stage 8 harvest verification',
+    subtitle: `${INITIAL_TRUTH.farm.planted_blocks} planted & ${INITIAL_TRUTH.farm.idle_blocks} unplanted blocks, overrides, and Stage 8 harvest verification`,
   },
   {
     id: 'ml' as const,
     group: 'Intelligence',
     label: 'Yield ML & Simulator',
     shortLabel: 'Yield ML',
-    subtitle: 'Live 3-model P10/P50/P90 simulator, 8-model benchmarks, soil lab & reality check',
+    subtitle: 'Forecast reconciliation, live 3-model P10/P50/P90 simulator, benchmarks, soil lab & reality check',
   },
   {
     id: 'cashflow' as const,

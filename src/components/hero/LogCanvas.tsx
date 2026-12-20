@@ -366,8 +366,15 @@ export const LogCanvas: React.FC<LogCanvasProps> = ({
         }
       }
 
-      rafId = window.requestAnimationFrame(render);
+      if (!reducedMotion) {
+        rafId = window.requestAnimationFrame(render);
+      }
     };
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     rafId = window.requestAnimationFrame(render);
 
